@@ -7,8 +7,8 @@ use moyu_win::GameWindow;
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 
 const LABEL: &str = "overlay";
-/// 胶囊浮层的 CSS 尺寸。
-const PILL: (f64, f64) = (340.0, 52.0);
+/// 胶囊浮层窗口的 CSS 尺寸：透明且鼠标穿透，留足两行提示的位置。
+const PILL: (f64, f64) = (560.0, 72.0);
 
 static LAST: Mutex<Option<Option<(i32, i32, u32, u32)>>> = Mutex::new(None);
 
@@ -50,7 +50,8 @@ pub fn sync(app: &AppHandle, target: Option<&GameWindow>, debug: bool) {
             (g.x, g.y, g.w, g.h)
         } else {
             let pad = (16.0 * scale) as i32;
-            (g.x + pad, g.y + pad, (PILL.0 * scale) as u32, (PILL.1 * scale) as u32)
+            let w = ((PILL.0 * scale) as u32).min(g.w.saturating_sub(2 * pad as u32)).max(1);
+            (g.x + pad, g.y + pad, w, (PILL.1 * scale) as u32)
         }
     });
     let mut last = LAST.lock().unwrap();

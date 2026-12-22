@@ -7,8 +7,8 @@ import { WindowPicker } from "../components/ui";
 import { api } from "../lib/api";
 import { t } from "../lib/i18n";
 import { useStore } from "../lib/store";
-import { qualityText } from "../lib/text";
-import type { CalRunView, RelRect, Source } from "../lib/types";
+import { modeHint, modeName, qualityText } from "../lib/text";
+import type { CalRunView, Mode, RelRect, Source } from "../lib/types";
 
 const sourceName = (s: Source) => (s === "hand" ? t("手持竿", "the rod in hand") : t("快捷栏", "the hotbar"));
 
@@ -54,10 +54,37 @@ function Preview({ c, chosen, aspect }: { c: CalRunView; chosen?: RelRect | null
   );
 }
 
+/** 选钓法：首次运行必须先选，之后可在准备页更换。 */
+function ModeChooser({ onPicked, onCancel }: { onPicked: () => void; onCancel: () => void }) {
+  const patch = useStore((s) => s.patchSettings);
+  const pick = (mode: Mode) => void patch({ mode }).then(onPicked);
+  const item = (m: Mode, desc: string) => (
+    <button className="win-item" onClick={() => pick(m)}>
+      <b>{modeName(m)}</b>
+      <span>{modeHint(m)}</span>
+      <small>{desc}</small>
+    </button>
+  );
+  return (
+    <>
+      <div className="wz">
+        <b>{t("你打算怎么钓鱼？", "How will you fish?")}</b>
+      </div>
+      {item("full", t("没有钓鱼机就选这个：听到咬钩后自动收竿，再甩出去", "Pick this if you have no fish farm: reels in when it hears a bite, then casts again"))}
+      {item("rodOnly", t("游戏里已搭好半自动钓鱼机：机器负责收竿，AutoMoyu 只负责再甩", "Pick this if you've built a semi-auto fish farm: the farm reels in, AutoMoyu only recasts"))}
+      <p className="fine">{t("以后可以在首页随时更换。", "You can change this on the Home tab at any time.")}</p>
+      <button className="secondary" onClick={onCancel}>
+        {t("取消", "Cancel")}
+      </button>
+    </>
+  );
+}
+
 export function Calibrate() {
   const status = useStore((s) => s.status);
   const settings = useStore((s) => s.settings);
   const [picker, setPicker] = useState(false);
+  const [changing, setChanging] = useState(false);
   const c = status?.calib;
   if (!c) return null;
   const key = settings?.hotkeys.toggle ?? "F6";
@@ -68,6 +95,11 @@ export function Calibrate() {
   const u = c.unionRel;
   const aspect = u && win ? (u.w * win.w) / (u.h * win.h) : 16 / 9;
   const cancelLabel = t("取消", "Cancel");
+  const preparing = c.step === "prepare" || c.step === "failed";
+
+  if (settings && (!settings.modeChosen || (changing && preparing))) {
+    return <ModeChooser onPicked={() => setChanging(false)} onCancel={changing ? () => setChanging(false) : cancel} />;
+  }
 
   return (
     <>
@@ -124,7 +156,17 @@ export function Calibrate() {
             </div>
           )}
           <div className="card">
-            <b>{t("准备好这三件事", "Three things first")}</b>
+            <div className="card-h">
+              <b>{t("准备好这三件事", "Three things first")}</b>
+              {status && !status.session && (
+                <span>
+                  {modeName(status.mode)} ·{" "}
+                  <button className="link" onClick={() => setChanging(true)}>
+                    {t("更换", "Change")}
+                  </button>
+                </span>
+              )}
+            </div>
             <ul className="tips">
               <li>{t("手里拿着鱼竿，线是收回来的", "Hold a fishing rod with the line reeled in")}</li>
               <li>

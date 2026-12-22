@@ -123,6 +123,8 @@ export interface Settings {
     debugOverlay: boolean;
   };
   onboarded: boolean;
+  /** 选过模式了；首次运行向导里必须先选。 */
+  modeChosen: boolean;
 }
 
 export type DeepPartial<T> = { [K in keyof T]?: T[K] extends object | null ? DeepPartial<NonNullable<T[K]>> | T[K] : T[K] };

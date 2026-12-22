@@ -24,6 +24,7 @@ const WAVES: [number, number, number][] = [
 
 export function Hero() {
   const status = useStore((s) => s.status);
+  const key = useStore((s) => s.settings?.hotkeys.toggle ?? "F6");
   const pulse = useStore((s) => s.catchPulse);
   const [plusKey, setPlusKey] = useState(0);
   useEffect(() => {
@@ -35,7 +36,7 @@ export function Hero() {
   let sub = "";
   if (phase === "waiting" && s?.outForMs != null) sub = secs(s.outForMs);
   else if (phase === "paused" && s) sub = `${clock(s.activeMs)} · ${t("本次 ", "")}${fish(s.catches)}`;
-  else if (phase === "idle") sub = status?.calibration ? t("按 F6 开始", "Press F6 to start") : t("先校准一次（约 10 秒）", "Calibrate first (about 10 s)");
+  else if (phase === "idle") sub = status?.calibration ? t(`按 ${key} 开始`, `Press ${key} to start`) : t("先校准一次（约 10 秒）", "Calibrate first (about 10 s)");
 
   return (
     <div className="hero" data-phase={scene[phase]} aria-live="polite">

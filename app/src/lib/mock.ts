@@ -1,7 +1,8 @@
-// 浏览器预览用的假后端（pnpm web）。?mock=idle|running|paused|takeover|calib|done|nowin|update|spatial 切换场景，&lang=en|zh 指定语言。
+// 浏览器预览用的假后端（pnpm web）。?mock=idle|running|paused|takeover|firstrun|prepare|failed|calib|done|nowin|update|spatial 切换场景，
+// &reason=<PauseReason> 指定 paused 的原因，&view=overlay 看浮层，&lang=en|zh 指定语言。
 // 只用于看界面，打包进 Tauri 后不会走到这里。
 
-import type { FeedItem, Settings, StatsView, Status } from "./types";
+import type { FeedItem, PauseReason, Settings, StatsView, Status } from "./types";
 
 const params = new URLSearchParams(location.search);
 const scene = params.get("mock") ?? "running";
@@ -19,7 +20,8 @@ const settings: Settings = {
   notify: { onStop: true, onError: true },
   update: { auto: true, channel: "beta", skipVersion: null },
   advanced: { clickHoldMs: 90, maxWaitS: 60, focusGuard: true, takeover: true, takeoverIdleS: 5, window: null, biteSensitivity: "normal", debugOverlay: false },
-  onboarded: true,
+  onboarded: scene !== "firstrun",
+  modeChosen: scene !== "firstrun",
 };
 
 const cal = {
@@ -38,6 +40,23 @@ const status = (): Status => {
   };
   if (scene === "nowin") return { ...base, window: null, calibration: null };
   if (scene === "idle" || scene === "update" || scene === "spatial") return base;
+  if (scene === "firstrun" || scene === "prepare" || scene === "failed") {
+    return {
+      ...base,
+      calibration: null,
+      calib: {
+        step: scene === "failed" ? "failed" : "prepare", countdown: null, progress: 0, round: 1, sampling: null,
+        framesIn: 0, framesOut: 0,
+        error: scene !== "failed" ? null : base.lang === "en"
+          ? "Casting barely changed the picture: you may not be holding a fishing rod, or there's no water in front of you"
+          : "甩竿前后画面几乎没变化：手上可能不是鱼竿，或面前没有水",
+        result: null,
+        unionRel: { x: 0.3, y: 0.45, w: 0.7, h: 0.55 },
+        candidates: [["hand", { x: 0.5, y: 0.45, w: 0.5, h: 0.55 }], ["hotbar", { x: 0.3, y: 0.85, w: 0.4, h: 0.15 }]],
+        preview: null,
+      },
+    };
+  }
   if (scene === "calib" || scene === "done") {
     return {
       ...base,
@@ -51,7 +70,7 @@ const status = (): Status => {
     };
   }
   const cyc = t % 120; // 8 秒一条
-  const pausedBy = scene === "paused" ? "notForeground" : scene === "takeover" ? "userActive" : null;
+  const pausedBy = scene === "paused" ? ((params.get("reason") as PauseReason | null) ?? "notForeground") : scene === "takeover" ? "userActive" : null;
   const phase = pausedBy ? "paused" : cyc < 6 ? "casting" : cyc < 100 ? "waiting" : cyc < 106 ? "reeling" : "caught";
   return {
     ...base,
@@ -105,6 +124,7 @@ export async function mockInvoke(cmd: string, args?: Record<string, unknown>): P
         (settings as unknown as Record<string, unknown>)[k] =
           v && typeof v === "object" && !Array.isArray(v) && cur && typeof cur === "object" ? { ...cur, ...v } : v;
       }
+      if ("mode" in patch) settings.modeChosen = true;
       emit("settings-changed", structuredClone(settings));
       emit("status", status());
       return structuredClone(settings);

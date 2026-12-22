@@ -5,6 +5,42 @@
 
 ## [未发布]
 
+**新增**
+
+- 首次使用时先选择钓鱼模式，再进入校准
+- 游戏内浮层显示暂停原因、校准准备与校准结果，并提示下一步按键
+
+**变更**
+
+- 自动暂停期间（玩家操作、游戏不在前台等）按热键改为保持暂停，不再自动恢复；再按一次继续
+- 在主窗口或托盘中点击「开始」「继续」时自动切换到游戏
+
+**修复**
+
+- 钓鱼途中重新校准时，引擎可能自动恢复并与校准同时点击
+- 钓鱼途中以相同窗口尺寸重新校准后，本次钓鱼仍使用旧的校准结果
+- 修改热键后，部分提示、通知及托盘菜单仍显示 F6
+- 首页状态文字中的中文显示为宋体
+
+**English**
+
+**Added**
+
+- Choose a fishing mode before the first calibration
+- The in-game overlay shows why fishing is paused, calibration readiness and results, and which key to press next
+
+**Changed**
+
+- Pressing the hotkey during an automatic pause (you are playing, the game is not in front, etc.) now keeps fishing paused; press it again to resume
+- Start and Resume in the main window or tray switch to the game automatically
+
+**Fixed**
+
+- Recalibrating mid-session could let the engine resume and click at the same time as the calibration
+- Recalibrating mid-session at the same window size kept using the old calibration for that session
+- Some hints, notifications and the tray menu still showed F6 after the hotkey was changed
+- Chinese text in the Home status area fell back to a serif font
+
 ## [1.0.0] - 2026-10-09
 
 首个正式版本，稳定版更新通道自此版本起提供更新。本版本基于 Tauri 与 Rust 重新实现，不兼容 0.1.x 的配置。

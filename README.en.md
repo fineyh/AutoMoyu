@@ -44,10 +44,10 @@ AutoMoyu checks for updates automatically. No notice is shown while fishing; onc
 ## Usage
 
 1. Start the game and hold a fishing rod. In Fish farm mode, stand at the farm's fishing position. In Open water mode, aim the crosshair at the water.
-2. Calibration opens on first launch. Switch to the game and press **F6**. AutoMoyu casts twice on its own; do not move the mouse until calibration completes.
+2. On first launch, choose a fishing mode; calibration then opens. Switch to the game and press **F6**. AutoMoyu casts twice on its own; do not move the mouse until calibration completes.
 3. Press **F6** to start fishing and press it again to pause. **F7** shows or hides the in-game overlay.
 
-The game window must stay in the foreground while AutoMoyu is running. Switching to another window pauses fishing, and switching back resumes it. If the window size changes, you will be prompted to recalibrate.
+The game window must stay in the foreground while AutoMoyu is running. Switching to another window pauses fishing, and switching back resumes it. Press **F6** during an automatic pause to stay paused. If the window size changes, you will be prompted to recalibrate.
 
 Recommended settings for reliable detection:
 

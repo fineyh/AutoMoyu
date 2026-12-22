@@ -31,7 +31,8 @@ const COUNTDOWN_MS: u64 = 3_000;
 
 pub enum Cmd {
     /// F6：含义随状态变化（校准准备中 → 开始校准；运行中 → 暂停/继续；空闲 → 开始）。
-    Hotkey,
+    /// `from_ui`：在主窗口或托盘里点的，要继续/开始时先切到游戏；真按热键时不抢焦点。
+    Hotkey { from_ui: bool },
     Start,
     TogglePause,
     Stop,
@@ -370,36 +371,25 @@ impl Svc {
         tracing::debug!("命令：{}", cmd_name(&cmd));
         self.dirty = true;
         match cmd {
-            Cmd::Hotkey => match self.cal.as_ref().map(|c| &c.step) {
+            Cmd::Hotkey { from_ui } => match self.cal.as_ref().map(|c| &c.step) {
                 Some(CalStep::Prepare | CalStep::Failed(_)) => self.cal_countdown(now),
                 Some(CalStep::Countdown { .. } | CalStep::Sampling(_)) => self.cal_cancel(t("已取消校准", "Calibration cancelled")),
                 Some(CalStep::Done(_)) => {
                     self.cal = None;
-                    if !self.engine.is_running() {
-                        self.start(now);
-                    } else if self.engine.pause_reason().is_some() {
-                        // 为重新校准而暂停的场次：直接接着钓
-                        let out = self.engine.toggle_pause(now);
-                        self.handle(out);
-                    }
+                    // 正在钓的场次在打开校准时已转成用户暂停，这里就是接着钓
+                    self.start_or_toggle(from_ui);
                 }
-                None => {
-                    if self.engine.is_running() {
-                        let out = self.engine.toggle_pause(now);
-                        self.handle(out);
-                    } else {
-                        self.start(now);
-                    }
-                }
+                None => self.start_or_toggle(from_ui),
             },
             Cmd::Start => {
                 if !self.engine.is_running() {
-                    self.start(now);
+                    self.start_or_toggle(true);
                 }
             }
             Cmd::TogglePause => {
-                let out = self.engine.toggle_pause(now);
-                self.handle(out);
+                if self.engine.is_running() {
+                    self.start_or_toggle(true);
+                }
             }
             Cmd::Stop => {
                 let out = self.engine.stop(now, StopReason::User);
@@ -407,10 +397,8 @@ impl Svc {
             }
             Cmd::CalOpen => self.cal_open(),
             Cmd::CalStart => {
-                if let Some(w) = &self.tracker.win {
-                    window::focus(w.hwnd);
-                }
-                self.cal_countdown(now);
+                self.focus_game();
+                self.cal_countdown(self.now());
             }
             Cmd::CalCancel => {
                 if self.cal.is_some() {
@@ -446,12 +434,55 @@ impl Svc {
                 self.settings.advanced.window = m;
                 self.tracker = Tracker::default();
             }
-            Cmd::FocusGame => {
-                if let Some(w) = &self.tracker.win {
-                    window::focus(w.hwnd);
+            Cmd::FocusGame => self.focus_game(),
+            Cmd::Quit(_) => unreachable!(),
+        }
+    }
+
+    /// 空闲 → 开始；运行中 → 暂停/继续。从界面上点的"开始/继续"先切到游戏，
+    /// 否则引擎下一帧就会以"不在前台"再暂停。
+    fn start_or_toggle(&mut self, from_ui: bool) {
+        let running = self.engine.is_running();
+        let going = !running || self.engine.pause_reason().is_some_and(|r| !r.auto_resumes());
+        if from_ui && going {
+            self.focus_game();
+        }
+        let now = self.now();
+        if running {
+            let out = self.engine.toggle_pause(now);
+            self.handle(out);
+        } else {
+            self.start(now);
+        }
+    }
+
+    /// 切到游戏，等它真的到前台（最多 0.4 秒），再刷新窗口信息：最小化时拿不到真实尺寸。
+    fn focus_game(&mut self) {
+        let Some(h) = self.tracker.win.as_ref().map(|w| w.hwnd) else { return };
+        window::focus(h);
+        let deadline = Instant::now() + Duration::from_millis(400);
+        while !window::is_foreground(h) && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        self.track();
+    }
+
+    /// 刷新游戏窗口，并载入当前尺寸对应的校准。
+    fn track(&mut self) {
+        let before = self.tracker.win.as_ref().map(|w| (w.hwnd, w.w, w.h, w.x, w.y));
+        self.closed |= self.tracker.update(self.settings.advanced.window.as_ref());
+        let after = self.tracker.win.as_ref().map(|w| (w.hwnd, w.w, w.h, w.x, w.y));
+        if before != after {
+            self.dirty = true;
+        }
+        if let Some(w) = &self.tracker.win {
+            let matches = self.calibration.as_ref().is_some_and(|c| c.result.client_w == w.w && c.result.client_h == w.h);
+            if !matches && w.w > 0 && w.h > 0 {
+                if let Some(c) = calib_store::load(w.w, w.h) {
+                    self.calibration = Some(c);
+                    self.dirty = true;
                 }
             }
-            Cmd::Quit(_) => unreachable!(),
         }
     }
 
@@ -515,22 +546,7 @@ impl Svc {
 
     fn tick(&mut self) {
         let now = self.now();
-        let before = self.tracker.win.as_ref().map(|w| (w.hwnd, w.w, w.h, w.x, w.y));
-        self.closed |= self.tracker.update(self.settings.advanced.window.as_ref());
-        let after = self.tracker.win.as_ref().map(|w| (w.hwnd, w.w, w.h, w.x, w.y));
-        if before != after {
-            self.dirty = true;
-        }
-        // 尺寸对应的校准
-        if let Some(w) = &self.tracker.win {
-            let matches = self.calibration.as_ref().is_some_and(|c| c.result.client_w == w.w && c.result.client_h == w.h);
-            if !matches && w.w > 0 && w.h > 0 {
-                if let Some(c) = calib_store::load(w.w, w.h) {
-                    self.calibration = Some(c);
-                    self.dirty = true;
-                }
-            }
-        }
+        self.track();
         if self.cal.is_some() {
             self.tick_cal(now);
         }
@@ -689,7 +705,7 @@ impl Svc {
             Event::Paused { reason } => {
                 record("pause", serde_json::json!({ "reason": reason }), &self.stats);
                 if matches!(reason, PauseReason::CastFailed | PauseReason::RodUnknown) && self.settings.notify.on_error {
-                    notify::pause(&self.app, *reason);
+                    notify::pause(&self.app, *reason, &self.settings.hotkeys.toggle);
                 }
             }
             Event::Resumed => record("resume", serde_json::json!({}), &self.stats),
@@ -724,6 +740,9 @@ impl Svc {
                 last_in_frame: None,
             });
         }
+        // 正在钓的场次转成用户暂停：自动暂停会在切回游戏时自己恢复，和试甩抢着点右键
+        let out = self.engine.hold(self.now());
+        self.handle(out);
         let _ = self.app.emit("navigate", "calibrate");
         self.dirty = true;
     }
@@ -732,10 +751,12 @@ impl Svc {
         if self.cal.is_none() {
             self.cal_open();
         }
-        if self.engine.is_running() && self.engine.pause_reason().is_none() {
-            let out = self.engine.toggle_pause(now);
-            self.handle(out);
+        // 首次使用：先在主窗口里选好模式（浮层会提示），免得没有钓鱼机的人用钓鱼机模式开钓
+        if !self.settings.mode_chosen {
+            return;
         }
+        let out = self.engine.hold(now);
+        self.handle(out);
         if let Some(c) = self.cal.as_mut() {
             c.step = CalStep::Countdown { until: now + COUNTDOWN_MS };
             c.progress = Default::default();
@@ -777,11 +798,15 @@ impl Svc {
                             CalStep::Sampling(Box::new(Calibrator::new(w, h)))
                         }
                         (_, None) => CalStep::Failed(t("找不到 Minecraft", "Minecraft not found").into()),
-                        (false, _) => {
-                            tracing::info!("倒计时结束时游戏不在前台，校准取消");
-                            CalStep::Failed(t("请先切回游戏，再按 F6", "Switch back to the game first, then press F6").into())
+                        (_, Some(_)) => {
+                            tracing::info!("倒计时结束时游戏不在前台或窗口太小，校准取消");
+                            let key = &self.settings.hotkeys.toggle;
+                            CalStep::Failed(if crate::i18n::is_en() {
+                                format!("Switch back to the game first, then press {key}")
+                            } else {
+                                format!("请先切回游戏，再按 {key}")
+                            })
                         }
-                        _ => CalStep::Failed(t("请先切回游戏，再按 F6", "Switch back to the game first, then press F6").into()),
                     };
                 }
             }
@@ -826,6 +851,11 @@ impl Svc {
                     Ok(stored) => {
                         tracing::info!("校准完成：{:?} {:?} 区分度 {:.1}", res.source, res.roi_px(), res.ratio);
                         let view = CalView::from(&stored);
+                        // 钓到一半重新校准：本场马上换用新结果（尺寸没变时 tick_session 不会换）
+                        if let Some(s) = self.session.as_mut() {
+                            s.model = stored.result.model.clone();
+                            s.cal = stored.clone();
+                        }
                         self.calibration = Some(stored);
                         if !self.settings.onboarded {
                             self.settings.onboarded = true;
@@ -856,8 +886,8 @@ impl Svc {
     // ---- 浮层 / 状态推送 ----
 
     fn sync_overlay(&mut self) {
-        let active = self.engine.is_running()
-            || matches!(self.cal.as_ref().map(|c| &c.step), Some(CalStep::Countdown { .. } | CalStep::Sampling(_)));
+        // 校准的每一步都显示：人在游戏里看不到主窗口，准备 / 成功 / 失败都得在这里说
+        let active = self.engine.is_running() || self.cal.is_some();
         let target = self.tracker.win.as_ref().filter(|w| !w.minimized && window::is_foreground(w.hwnd));
         let show = self.settings.ui.overlay && self.overlay_on && active && target.is_some();
         let debug = self.settings.advanced.debug_overlay;
@@ -936,7 +966,7 @@ impl Svc {
 
     fn publish(&mut self) {
         let st = self.build_status();
-        tray::update(&self.app, st.phase, self.engine.is_running());
+        tray::update(&self.app, st.phase, st.pause_reason, self.engine.is_running(), &self.settings.hotkeys.toggle);
         *self.status.lock().unwrap() = st.clone();
         let _ = self.app.emit("status", st);
         self.last_emit = Instant::now();
@@ -965,7 +995,7 @@ fn clone_run_meta(r: &CalRun) -> CalRun {
 
 fn cmd_name(c: &Cmd) -> &'static str {
     match c {
-        Cmd::Hotkey => "hotkey",
+        Cmd::Hotkey { .. } => "hotkey",
         Cmd::Start => "start",
         Cmd::TogglePause => "togglePause",
         Cmd::Stop => "stop",

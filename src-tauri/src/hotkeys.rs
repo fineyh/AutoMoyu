@@ -29,7 +29,7 @@ pub fn handle(app: &AppHandle, sc: &Shortcut, state: ShortcutState) {
     let Some((toggle, overlay)) = *CURRENT.lock().unwrap() else { return };
     let Some(svc) = app.state::<AppState>().service.get().cloned() else { return };
     if *sc == toggle {
-        svc.send(Cmd::Hotkey);
+        svc.send(Cmd::Hotkey { from_ui: false });
     } else if *sc == overlay {
         svc.send(Cmd::ToggleOverlay);
     }

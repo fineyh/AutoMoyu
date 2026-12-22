@@ -2,7 +2,7 @@
 
 use std::sync::{Mutex, OnceLock};
 
-use moyu_core::engine::Phase;
+use moyu_core::engine::{PauseReason, Phase};
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
@@ -16,12 +16,12 @@ const ID: &str = "main";
 static TOGGLE: OnceLock<MenuItem<Wry>> = OnceLock::new();
 static SHOW: OnceLock<MenuItem<Wry>> = OnceLock::new();
 static QUIT: OnceLock<MenuItem<Wry>> = OnceLock::new();
-static LAST: Mutex<Option<(u8, bool)>> = Mutex::new(None);
+static LAST: Mutex<Option<(u8, String)>> = Mutex::new(None);
 
 fn icon(kind: u8) -> Image<'static> {
     let bytes: &[u8] = match kind {
         1 => include_bytes!("../icons/tray/running.png"),
-        2 => include_bytes!("../icons/tray/paused.png"),
+        2 | 3 => include_bytes!("../icons/tray/paused.png"),
         _ => include_bytes!("../icons/tray/idle.png"),
     };
     Image::from_bytes(bytes).expect("tray icon")
@@ -36,7 +36,7 @@ pub fn show_main(app: &AppHandle) {
 }
 
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
-    let toggle = MenuItem::with_id(app, "toggle", toggle_text(0), true, None::<&str>)?;
+    let toggle = MenuItem::with_id(app, "toggle", toggle_text(0, "F6"), true, None::<&str>)?;
     let show = MenuItem::with_id(app, "show", show_text(), true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", quit_text(), true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&toggle, &show, &PredefinedMenuItem::separator(app)?, &quit])?;
@@ -51,7 +51,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         .on_menu_event(|app, e| match e.id.as_ref() {
             "toggle" => {
                 if let Some(s) = app.state::<AppState>().service.get() {
-                    s.send(Cmd::Hotkey);
+                    s.send(Cmd::Hotkey { from_ui: true });
                 }
             }
             "show" => show_main(app),
@@ -67,12 +67,15 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-fn toggle_text(kind: u8) -> &'static str {
-    match kind {
-        1 => t("暂停钓鱼\tF6", "Pause fishing\tF6"),
-        2 => t("继续钓鱼\tF6", "Resume fishing\tF6"),
-        _ => t("开始钓鱼\tF6", "Start fishing\tF6"),
-    }
+/// 菜单项文字要和点下去的效果一致：自动暂停中（3）点它是"别再自动继续"。
+fn toggle_text(kind: u8, key: &str) -> String {
+    let s = match kind {
+        1 => t("暂停钓鱼", "Pause fishing"),
+        2 => t("继续钓鱼", "Resume fishing"),
+        3 => t("保持暂停", "Stay paused"),
+        _ => t("开始钓鱼", "Start fishing"),
+    };
+    format!("{s}\t{key}")
 }
 fn show_text() -> &'static str {
     t("显示主窗口", "Show window")
@@ -93,29 +96,30 @@ pub fn relabel() {
 }
 
 /// 状态变了才更新（服务线程每帧都会调）。
-pub fn update(app: &AppHandle, phase: Phase, running: bool) {
+pub fn update(app: &AppHandle, phase: Phase, pause: Option<PauseReason>, running: bool, key: &str) {
     let kind = match (running, phase) {
         (false, _) => 0u8,
+        (true, Phase::Paused) if pause.is_some_and(PauseReason::auto_resumes) => 3,
         (true, Phase::Paused) => 2,
         (true, _) => 1,
     };
     {
         let mut last = LAST.lock().unwrap();
-        if *last == Some((kind, running)) {
+        if last.as_ref().is_some_and(|(k, h)| *k == kind && h == key) {
             return;
         }
-        *last = Some((kind, running));
+        *last = Some((kind, key.to_string()));
     }
     if let Some(tray) = app.tray_by_id(ID) {
         let _ = tray.set_icon(Some(icon(kind)));
         let tip = match kind {
             1 => t("AutoMoyu · 钓鱼中", "AutoMoyu · Fishing"),
-            2 => t("AutoMoyu · 已暂停", "AutoMoyu · Paused"),
+            2 | 3 => t("AutoMoyu · 已暂停", "AutoMoyu · Paused"),
             _ => "AutoMoyu",
         };
         let _ = tray.set_tooltip(Some(tip));
     }
     if let Some(m) = TOGGLE.get() {
-        let _ = m.set_text(toggle_text(kind));
+        let _ = m.set_text(toggle_text(kind, key));
     }
 }

@@ -186,6 +186,8 @@ pub struct Settings {
     pub advanced: Advanced,
     /// 首次运行向导是否已走过。
     pub onboarded: bool,
+    /// 用户选过模式了（首次运行向导里必须先选，不能默默用默认值）。
+    pub mode_chosen: bool,
 }
 
 impl Default for Settings {
@@ -201,6 +203,7 @@ impl Default for Settings {
             update: Update::default(),
             advanced: Advanced::default(),
             onboarded: false,
+            mode_chosen: false,
         }
     }
 }
@@ -230,11 +233,14 @@ impl Settings {
     pub fn merged(&self, patch: &Value) -> Result<Settings> {
         let mut base = serde_json::to_value(self)?;
         merge(&mut base, patch);
-        Ok(serde_json::from_value::<Settings>(base)?.sanitized())
+        let mut s = serde_json::from_value::<Settings>(base)?;
+        s.mode_chosen |= patch.get("mode").is_some();
+        Ok(s.sanitized())
     }
 
     fn sanitized(mut self) -> Settings {
         self.version = 1;
+        self.mode_chosen |= self.onboarded; // 1.0.0 的老用户已经在用了，不再问
         self.advanced.click_hold_ms = self.advanced.click_hold_ms.clamp(30, 500);
         self.advanced.max_wait_s = self.advanced.max_wait_s.clamp(10, 600);
         self.advanced.takeover_idle_s = self.advanced.takeover_idle_s.clamp(1, 60);
@@ -305,6 +311,16 @@ mod tests {
         let s: Settings = serde_json::from_str(r#"{"mode":"full","future":1}"#).unwrap();
         assert_eq!(s.mode, Mode::Full);
         assert_eq!(s.hotkeys.toggle, "F6");
+    }
+
+    #[test]
+    fn mode_chosen_is_set_by_picking_or_by_old_onboarded_settings() {
+        let s = Settings::default();
+        assert!(!s.merged(&serde_json::json!({"ui": {"overlay": false}})).unwrap().mode_chosen);
+        // 选的就是默认模式也算选过
+        assert!(s.merged(&serde_json::json!({"mode": "rodOnly"})).unwrap().mode_chosen);
+        let old: Settings = serde_json::from_str(r#"{"onboarded":true}"#).unwrap();
+        assert!(old.sanitized().mode_chosen);
     }
 
     #[test]

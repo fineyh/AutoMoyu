@@ -59,6 +59,9 @@ def main() -> int:
         for sub in ["calibration"]:
             shutil.rmtree(DATA / sub, ignore_errors=True)
         (DATA / "settings.json").unlink(missing_ok=True)
+    # 首次运行要先在界面里选模式，这里直接替用户选好
+    DATA.mkdir(parents=True, exist_ok=True)
+    (DATA / "settings.json").write_text('{"mode": "rodOnly", "modeChosen": true}', encoding="utf-8")
 
     game_p = subprocess.Popen([sys.executable, str(ROOT / "tools/fakegame/fake_minecraft.py"), "--machine", "3"],
                               stdout=subprocess.PIPE, text=True)

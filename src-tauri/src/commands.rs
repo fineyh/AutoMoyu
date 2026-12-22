@@ -69,7 +69,7 @@ pub fn set_settings(app: AppHandle, state: State<'_, AppState>, patch: Value) ->
 
 #[tauri::command]
 pub fn hotkey(state: State<'_, AppState>) {
-    svc(&state, Cmd::Hotkey);
+    svc(&state, Cmd::Hotkey { from_ui: true });
 }
 
 #[tauri::command]

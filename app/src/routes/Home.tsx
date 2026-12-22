@@ -9,7 +9,7 @@ import { Note, WindowPicker } from "../components/ui";
 import { api } from "../lib/api";
 import { t } from "../lib/i18n";
 import { useStore } from "../lib/store";
-import { clock, feedLine, modeHint, modeName, pauseText, qualityText, secs, stopText, timeOf } from "../lib/text";
+import { autoResumes, clock, feedLine, modeHint, modeName, pauseText, qualityText, secs, stopText, timeOf } from "../lib/text";
 import type { Mode, StatsView } from "../lib/types";
 
 export function Home() {
@@ -32,7 +32,7 @@ export function Home() {
   const setMode = (mode: Mode) => patch({ mode });
   const win = status?.window;
   const cal = status?.calibration;
-  let reason = paused && status?.pauseReason ? pauseText(status.pauseReason) : null;
+  let reason = paused && status?.pauseReason ? pauseText(status.pauseReason, key) : null;
   if (reason && status?.pauseReason === "userActive" && session?.resumeInMs != null) {
     const n = Math.ceil(session.resumeInMs / 1000);
     reason = { ...reason, hint: t(`停手 ${n} 秒后自动继续`, `Resuming in ${n} s if you stay idle`) };
@@ -49,6 +49,9 @@ export function Home() {
     primary = cal
       ? { label: t("开始钓鱼", "Start fishing"), onClick: () => void api.start(), cls: "" }
       : { label: t("校准并开始", "Calibrate & start"), onClick: () => void api.calOpen(), cls: "" };
+  } else if (paused && status?.pauseReason && autoResumes(status.pauseReason)) {
+    // 自动暂停会自己恢复，按钮（和热键）的作用是让它别再自动继续
+    primary = { label: t("保持暂停", "Stay paused"), onClick: () => void api.togglePause(), cls: "running" };
   } else if (paused) {
     primary = { label: t("继续", "Resume"), onClick: () => void api.togglePause(), cls: "" };
   } else {

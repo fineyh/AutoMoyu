@@ -38,11 +38,16 @@ export interface Reason {
   action?: { label: string; kind: "focus" | "recalibrate" | "pickWindow" };
 }
 
-export function pauseText(r: PauseReason): Reason {
+/** 条件恢复后会自己继续的暂停（和引擎的 PauseReason::auto_resumes 一致）；这时按热键是"别再自动继续"。 */
+export function autoResumes(r: PauseReason): boolean {
+  return r !== "user" && r !== "castFailed";
+}
+
+export function pauseText(r: PauseReason, key: string): Reason {
   const recalibrate = { label: t("重新校准", "Recalibrate"), kind: "recalibrate" as const };
   switch (r) {
     case "user":
-      return { title: t("已暂停", "Paused"), hint: t("按 F6 或点「继续」接着钓", "Press F6 or click Resume to carry on") };
+      return { title: t("已暂停", "Paused"), hint: t(`按 ${key} 或点「继续」接着钓`, `Press ${key} or click Resume to carry on`) };
     case "notForeground":
       return {
         title: t("Minecraft 不在前台", "Minecraft isn't in the foreground"),
@@ -73,7 +78,10 @@ export function pauseText(r: PauseReason): Reason {
     case "castFailed":
       return {
         title: t("没甩出去", "The cast didn't go out"),
-        hint: t("手上可能不是鱼竿，或面前没有水", "You may not be holding a fishing rod, or there's no water ahead"),
+        hint: t(
+          `手上可能不是鱼竿，或面前没有水；处理后按 ${key} 继续`,
+          `You may not be holding a fishing rod, or there's no water ahead. Fix it, then press ${key}`,
+        ),
         action: recalibrate,
       };
     case "userActive":
@@ -134,7 +142,7 @@ export function feedLine(e: EngineEvent): { text: string; sub?: string; tone?: "
     case "reel":
       return e.cause === "bite" ? { text: t("听到咬钩，收竿", "Heard a bite, reeling in") } : null;
     case "paused":
-      return { text: pauseText(e.reason).title, tone: "warn" };
+      return { text: pauseText(e.reason, "").title, tone: "warn" };
     case "resumed":
       return { text: t("继续", "Resumed") };
     case "stopped":

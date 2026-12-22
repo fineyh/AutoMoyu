@@ -39,25 +39,27 @@ pub fn stopped(app: &AppHandle, reason: StopReason, catches: u32, active_ms: u64
     send(app, &title, &body);
 }
 
-pub fn pause(app: &AppHandle, reason: PauseReason) {
-    let (t, b) = match reason {
+pub fn pause(app: &AppHandle, reason: PauseReason, key: &str) {
+    let (title, body) = match reason {
         PauseReason::CastFailed => (
             t("已暂停：没甩出去", "Paused: the cast didn't go out"),
-            t(
-                "手上可能不是鱼竿，或面前没有水。检查后按 F6 继续。",
-                "You may not be holding a fishing rod, or there's no water ahead. Fix it, then press F6 to resume.",
-            ),
+            if is_en() {
+                format!("You may not be holding a fishing rod, or there's no water ahead. Fix it, then press {key} to resume.")
+            } else {
+                format!("手上可能不是鱼竿，或面前没有水。检查后按 {key} 继续。")
+            },
         ),
         PauseReason::RodUnknown => (
             t("已暂停：认不出鱼竿", "Paused: can't recognise the rod"),
             t(
                 "可能打开了菜单，或鱼竿坏了。画面恢复后会自动继续。",
                 "A menu may be open, or the rod broke. It resumes automatically once the view is back.",
-            ),
+            )
+            .to_string(),
         ),
         _ => return,
     };
-    send(app, t, b);
+    send(app, title, &body);
 }
 
 /// 系统开启了空间音效：进程环回录不到游戏的 3D 音效，本次改录整机声音。只在开始钓鱼时发一次。

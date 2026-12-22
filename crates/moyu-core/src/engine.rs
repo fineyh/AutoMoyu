@@ -286,20 +286,36 @@ impl Engine {
         out
     }
 
-    /// F6：运行中 → 暂停；暂停中 → 继续（条件仍不满足会立刻以对应原因再暂停）。
+    /// F6：运行中 → 暂停；用户暂停 / 没甩出去 → 继续。
+    /// 自动暂停中（玩家在操作、切出游戏等，条件恢复会自己继续）→ 转成用户暂停：
+    /// 人回到电脑前总是先碰到鼠标再按 F6，这时按 F6 是想停下来，不能反而接着钓。
     pub fn toggle_pause(&mut self, now: u64) -> Vec<Output> {
         let mut out = Vec::new();
         if !self.running {
             return out;
         }
-        self.account(now);
-        if self.pause.is_some() {
-            self.resume(&mut out);
-            self.cast_failures = 0;
-        } else {
-            self.set_pause(PauseReason::User, &mut out);
+        if self.pause.is_none_or(PauseReason::auto_resumes) {
+            return self.hold(now);
         }
+        self.account(now);
+        // 暂停期间可能一直认不出竿（菜单、重新校准）：重新计时，别一继续就报认不出
+        if self.unknown_since.is_some() {
+            self.unknown_since = Some(now);
+        }
+        self.resume(&mut out);
+        self.cast_failures = 0;
         self.emit_phase(&mut out);
+        out
+    }
+
+    /// 无论现在是运行还是自动暂停，都转成用户暂停：之后只有用户明确继续才会再点击。
+    pub fn hold(&mut self, now: u64) -> Vec<Output> {
+        let mut out = Vec::new();
+        if self.running {
+            self.account(now);
+            self.set_pause(PauseReason::User, &mut out);
+            self.emit_phase(&mut out);
+        }
         out
     }
 
@@ -803,6 +819,69 @@ mod tests {
         s.user_active = false;
         s.run(500);
         assert_eq!(s.e.pause_reason(), Some(PauseReason::User));
+    }
+
+    #[test]
+    fn f6_during_auto_pause_becomes_user_pause() {
+        // 先碰鼠标（自动让出），再按 F6：停手后不能自己接着钓
+        let mut s = Sim::new(EngineConfig::default());
+        s.run(1_000);
+        s.user_active = true;
+        s.run(300);
+        assert_eq!(s.e.pause_reason(), Some(PauseReason::UserActive));
+        let o = s.e.toggle_pause(s.t);
+        s.absorb(o);
+        assert_eq!(s.e.pause_reason(), Some(PauseReason::User));
+        s.user_active = false;
+        let clicks = s.clicks;
+        s.run(10_000);
+        assert_eq!(s.e.pause_reason(), Some(PauseReason::User));
+        assert_eq!(s.clicks, clicks);
+        // 再按一次才继续
+        let o = s.e.toggle_pause(s.t);
+        s.absorb(o);
+        s.run(6_000);
+        assert_eq!(s.e.pause_reason(), None);
+        assert!(s.clicks > clicks);
+    }
+
+    #[test]
+    fn hold_survives_focus_change() {
+        // 重新校准：切出游戏时按下暂停，切回后引擎不能和校准抢着点
+        let mut s = Sim::new(EngineConfig::default());
+        s.run(1_000);
+        s.window = WindowObs::NotForeground;
+        s.run(500);
+        let o = s.e.hold(s.t);
+        s.absorb(o);
+        let clicks = s.clicks;
+        s.window = WindowObs::Ok;
+        s.run(10_000);
+        assert_eq!(s.e.pause_reason(), Some(PauseReason::User));
+        assert_eq!(s.clicks, clicks);
+    }
+
+    #[test]
+    fn resume_restarts_unknown_timer() {
+        let mut e = Engine::new(EngineConfig::default());
+        let mut t = 0;
+        e.start(t);
+        let mut feed = |e: &mut Engine, ms: u64| {
+            let end = t + ms;
+            while t < end {
+                t += 66;
+                e.tick(Observation { now_ms: t, window: WindowObs::Ok, rod: Some(Unknown), bite: false, user_active: false });
+            }
+            t
+        };
+        let now = feed(&mut e, 1_000);
+        e.hold(now);
+        let now = feed(&mut e, 20_000);
+        e.toggle_pause(now);
+        feed(&mut e, 1_000);
+        assert_eq!(e.pause_reason(), None, "刚继续不该立刻报认不出鱼竿");
+        feed(&mut e, 10_000);
+        assert_eq!(e.pause_reason(), Some(PauseReason::RodUnknown));
     }
 
     #[test]
