@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AutoMoyu - Auto fishing for Minecraft Bedrock Edition</title>
+<meta name="description" content="An auto-fishing tool for Minecraft Bedrock Edition on Windows. Automatic calibration, works with fish farms and open water, never touches game memory. Free and open source.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#2459b8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101b3d" media="(prefers-color-scheme: dark)">
+<link rel="canonical" href="https://fineyh.github.io/AutoMoyu/en/">
+<link rel="alternate" hreflang="zh-CN" href="https://fineyh.github.io/AutoMoyu/">
+<link rel="alternate" hreflang="en" href="https://fineyh.github.io/AutoMoyu/en/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="AutoMoyu - Auto fishing for Minecraft Bedrock Edition">
+<meta property="og:description" content="Automatic calibration, works with fish farms and open water, never touches game memory. Free and open source.">
+<meta property="og:url" content="https://fineyh.github.io/AutoMoyu/en/">
+<meta property="og:image" content="https://fineyh.github.io/AutoMoyu/img/og-en.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../img/icon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="../img/icon-256.png">
+<link rel="preload" href="../fonts/pixelify-sans-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../style.css">
+<script src="../main.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="hero">
+  <canvas role="img" aria-label="Pixel-art lake: an angler sits on a dock, a bobber floats on the water and fish swim below"></canvas>
+  <nav aria-label="Main">
+    <a class="brand" href="./">
+      <svg viewBox="0 0 6 8" shape-rendering="crispEdges" aria-hidden="true"><path fill="#3a2a1a" d="M2 0h2v1H2z"/><path fill="#d42a2a" d="M1 1h4v3H1z"/><path fill="#ff7a6e" d="M2 1h1v1H2z"/><path fill="#f4f4f4" d="M1 4h4v2H1z"/><path fill="#c8d6f2" d="M1 6h4v1H1z"/><path fill="#a9c0ec" d="M2 7h2v1H2z"/></svg>
+      AutoMoyu
+    </a>
+    <a class="sec" href="#features">Features</a>
+    <a class="sec" href="#start">Get started</a>
+    <a class="sec" href="#faq">FAQ</a>
+    <a href="https://github.com/fineyh/AutoMoyu">GitHub</a>
+    <a href="../" lang="zh-CN" hreflang="zh-CN">中文</a>
+  </nav>
+  <div class="intro">
+    <h1>Auto fishing for Minecraft Bedrock Edition</h1>
+    <p>AutoMoyu monitors the fishing rod in hand and recasts once it has been reeled in. Without a fish farm, it detects bites by sound and fishes fully automatically.</p>
+    <div class="cta">
+      <a class="btn main" data-download href="https://github.com/fineyh/AutoMoyu/releases/latest">Download for Windows</a>
+      <a class="btn ghost" href="#start">Get started</a>
+    </div>
+    <p class="meta"><span data-version>v1.1.0</span> · <span data-size>4.1 MB</span> · Windows 10 version 2004 or later · Free and open source</p>
+  </div>
+  <button class="hud" type="button" aria-label="Pause animation"><i></i><span class="tx" aria-hidden="true">Waiting for a bite</span><span class="sep"></span><span aria-hidden="true"><b>0</b> fish</span></button>
+</header>
+
+<main id="main">
+<section>
+  <h2>Two modes, both fully automatic</h2>
+  <p class="lead">Choose a mode by where you fish. AutoMoyu performs the steps shown in blue.</p>
+  <div class="modes">
+    <article class="mode">
+      <h3>Fish farm</h3>
+      <p>For use with an in-game semi-automatic fish farm. The farm reels in, and AutoMoyu recasts once it sees the rod is back.</p>
+      <ol class="flow">
+        <li class="auto"><b>Cast</b>AutoMoyu</li>
+        <li><b>Bite</b>Sensed by the farm</li>
+        <li><b>Reel in</b>Done by the farm</li>
+      </ol>
+    </article>
+    <article class="mode">
+      <h3>Open water</h3>
+      <p>No fish farm required. AutoMoyu detects bites from the game's sound, reels in and recasts on any body of water.</p>
+      <ol class="flow">
+        <li class="auto"><b>Cast</b>AutoMoyu</li>
+        <li class="auto"><b>Bite</b>Detected by sound</li>
+        <li class="auto"><b>Reel in</b>AutoMoyu</li>
+      </ol>
+    </article>
+  </div>
+</section>
+
+<section id="features" class="tint">
+  <h2>No manual setup required</h2>
+  <div class="screens">
+    <article>
+      <picture><source srcset="../img/calib-en-dark.webp" media="(prefers-color-scheme: dark)"><img src="../img/calib-en-light.webp" width="760" height="1280" loading="lazy" alt="Calibration screen showing the game view and detection areas at 62% progress"></picture>
+      <h3>Automatic calibration</h3>
+      <p>No region selection or threshold tuning. On first use AutoMoyu casts twice and finishes in about 10 seconds. Each window size is calibrated only once.</p>
+    </article>
+    <article>
+      <picture><source srcset="../img/home-en-dark.webp" media="(prefers-color-scheme: dark)"><img src="../img/home-en-light.webp" width="760" height="1280" loading="lazy" alt="Home screen waiting for a bite, with 23 fish caught this session"></picture>
+      <h3>Auto stop</h3>
+      <p>End the session after a set duration, a number of catches, or at a set time. Home shows the remaining progress and lets you change it at any point.</p>
+    </article>
+    <article>
+      <picture><source srcset="../img/stats-en-dark.webp" media="(prefers-color-scheme: dark)"><img src="../img/stats-en-light.webp" width="760" height="1280" loading="lazy" alt="Stats screen with charts of fish per day and time to bite"></picture>
+      <h3>Fishing statistics</h3>
+      <p>Daily catches, time to bite and every session are recorded, with trends for the last 30 days and a full session history.</p>
+    </article>
+  </div>
+  <dl class="facts">
+    <div><dt>Works in varied conditions</dt><dd>Day, night and rain are all supported, as are high-latency servers.</dd></div>
+    <div><dt>Your input comes first</dt><dd>AutoMoyu yields control while you use the mouse or keyboard, and resumes 5 seconds after input stops.</dd></div>
+    <div><dt>Pauses when something is wrong</dt><dd>Fishing pauses when casts fail or the rod cannot be recognised, and the reason is shown.</dd></div>
+    <div><dt>Leaves the game untouched</dt><dd>It only simulates right-clicks and never reads or writes game memory or modifies game files. Screen and sound are processed locally.</dd></div>
+  </dl>
+</section>
+
+<section id="start">
+  <h2>Get started</h2>
+  <div class="start">
+    <ol class="steps">
+      <li><h3>Install and launch</h3><p>Run the installer; administrator rights are not required. Start the game, hold a fishing rod and face the water.</p></li>
+      <li><h3>Choose a mode and calibrate</h3><p>Choose a fishing mode, switch to the game and press <kbd>F6</kbd>. Calibration takes about 10 seconds; do not move the mouse until it finishes.</p></li>
+      <li><h3>Start fishing</h3><p>Press <kbd>F6</kbd> to start and again to pause. Keep the game window in the foreground while fishing.</p></li>
+    </ol>
+    <div class="req">
+      <h3>Requirements</h3>
+      <ul>
+        <li><b>System</b>: Windows 10 version 2004 or later, 64-bit</li>
+        <li><b>Game</b>: Minecraft Bedrock Edition; not yet adapted for Java Edition</li>
+        <li><b>Display mode</b>: windowed or borderless, not exclusive fullscreen</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="faq" class="tint">
+  <h2>Frequently asked questions</h2>
+  <div class="faq">
+    <details open><summary>Is there a risk of being banned?</summary><p>AutoMoyu only sends right-clicks to the game window. However, many servers prohibit AFK fishing. Check your server's rules before use; you use AutoMoyu at your own risk.</p></details>
+    <details><summary>Windows SmartScreen blocks the installer. What should I do?</summary><p>The installer is not yet code-signed, so it may be blocked. Make sure it came from this project's GitHub Releases page, then click More info and Run anyway.</p></details>
+    <details><summary>How can I make detection more reliable?</summary><p>Turn off View Bobbing in the game settings and do not use shaders. Open water mode detects bites by sound, so keep the sound effects volume above 0 and turn off Windows spatial sound.</p></details>
+    <details><summary>How do I report a problem?</summary><p>Export a diagnostics package under Settings → Advanced, then open an issue on <a href="https://github.com/fineyh/AutoMoyu/issues/new/choose">GitHub Issues</a> and attach the zip file.</p></details>
+  </div>
+</section>
+
+<section class="end">
+  <div class="row">
+    <div>
+      <h2>Download AutoMoyu</h2>
+      <p><span data-version>v1.1.0</span> · For 64-bit Windows 10 version 2004 or later</p>
+    </div>
+    <div class="cta" style="flex:0 1 auto">
+      <a class="btn main" data-download href="https://github.com/fineyh/AutoMoyu/releases/latest">Download for Windows</a>
+      <a class="btn ghost" href="https://github.com/fineyh/AutoMoyu/releases">All versions</a>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div>
+    <a href="https://github.com/fineyh/AutoMoyu">Source code</a>
+    <a href="https://github.com/fineyh/AutoMoyu/blob/master/CHANGELOG.md">Changelog</a>
+    <a href="https://github.com/fineyh/AutoMoyu/blob/master/CONTRIBUTING.md">Contributing</a>
+    <a href="https://github.com/fineyh/AutoMoyu/blob/master/LICENSE">MIT License</a>
+    <p>Not affiliated with Mojang or Microsoft. Minecraft is a trademark of Mojang Synergies AB.</p>
+  </div>
+</footer>
+</body>
+</html>
