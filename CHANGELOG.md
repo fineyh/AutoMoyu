@@ -5,6 +5,8 @@
 
 ## [未发布]
 
+## [1.1.0] - 2026-12-23
+
 **新增**
 
 - 首次使用时先选择钓鱼模式，再进入校准
@@ -225,7 +227,8 @@ First public pre-release. AutoMoyu has been reimplemented with Tauri and Rust; c
 
 Prototype built with Python and tkinter. The source is kept in `legacy/python/`; no installer was published.
 
-[未发布]: https://github.com/fineyh/AutoMoyu/compare/v1.0.0...HEAD
+[未发布]: https://github.com/fineyh/AutoMoyu/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/fineyh/AutoMoyu/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/fineyh/AutoMoyu/compare/v1.0.0-beta.4...v1.0.0
 [1.0.0-beta.4]: https://github.com/fineyh/AutoMoyu/compare/v1.0.0-beta.3...v1.0.0-beta.4
 [1.0.0-beta.3]: https://github.com/fineyh/AutoMoyu/compare/v1.0.0-beta.2...v1.0.0-beta.3
