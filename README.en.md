@@ -21,10 +21,10 @@ An auto-fishing tool for Minecraft Bedrock Edition on Windows. AutoMoyu monitors
 - **No manual setup**: no region selection or threshold tuning. Calibration runs automatically on first use (about 10 seconds) and is needed only once per window size.
 - Works in daylight, at night and in rain, and adapts to changing brightness during dusk and dawn.
 - High-latency servers: cast bounce-backs caused by server correction are distinguished from real reel-ins, preventing duplicate casts.
-- Yields control while the player uses the mouse or keyboard in game, and resumes 5 seconds after input stops (adjustable).
+- Yields control while the player uses the mouse or keyboard in game, and resumes 5 seconds after input stops.
 - **Auto stop**: end the session after a set duration, a number of catches, or at a set time.
 - Pauses when casts fail repeatedly or the rod cannot be recognised, ends the session when the game exits, and reports the reason.
-- Statistics for daily catches, time to bite and every session, with CSV export.
+- Statistics for daily catches, time to bite and every session.
 - System tray, in-game overlay and configurable hotkeys (F6 to start/pause and F7 to toggle the overlay by default).
 - Automatic updates; Simplified Chinese and English interface.
 
@@ -40,14 +40,13 @@ Download `AutoMoyu_<version>_x64-setup.exe` from [Releases](https://github.com/f
 
 The installer is not yet code-signed, so Windows SmartScreen may block it. Click **More info**, then **Run anyway**.
 
-AutoMoyu checks for updates automatically. No notice is shown while fishing; once fishing stops, an update notice appears on the Home screen. The changes in each version are listed under Settings → Updates → Release notes.
+AutoMoyu checks for updates automatically. No notice is shown while fishing; once fishing stops, an update notice appears on the Home screen.
 
 ## Usage
 
 1. Start the game and hold a fishing rod. In Fish farm mode, stand at the farm's fishing position. In Open water mode, aim the crosshair at the water.
 2. On first launch, choose a fishing mode; calibration then opens. Switch to the game and press **F6**. AutoMoyu casts twice on its own; do not move the mouse until calibration completes.
 3. Press **F6** to start fishing and press it again to pause. **F7** shows or hides the in-game overlay.
-4. To end after a set time or number of catches, use **Auto stop** on the Home screen.
 
 The game window must stay in the foreground while AutoMoyu is running. Switching to another window pauses fishing, and switching back resumes it. Press **F6** during an automatic pause to stay paused. If the window size changes, you will be prompted to recalibrate.
 
@@ -78,10 +77,6 @@ This usually means the inventory or a menu is open. Close it and fishing resumes
 **"Spatial sound is on"**
 
 In Windows Settings → System → Sound, open the output device's properties and set Spatial sound to Off. The "Sound settings" button in the notice opens that page directly. The notice disappears once spatial sound is off.
-
-**"High server lag makes the cast jump back; adjusted automatically"**
-
-No action is needed. The notice is informational only, and AutoMoyu continues waiting for bites as usual.
 
 **Is there a risk of being banned?**
 
