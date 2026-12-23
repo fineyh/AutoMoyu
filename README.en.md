@@ -1,6 +1,6 @@
 # AutoMoyu
 
-[![Release](https://img.shields.io/github/v/release/fineyh/AutoMoyu?include_prereleases&label=release)](https://github.com/fineyh/AutoMoyu/releases)
+[![Release](https://img.shields.io/github/v/release/fineyh/AutoMoyu?label=release)](https://github.com/fineyh/AutoMoyu/releases/latest)
 [![CI](https://github.com/fineyh/AutoMoyu/actions/workflows/ci.yml/badge.svg)](https://github.com/fineyh/AutoMoyu/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
@@ -21,31 +21,33 @@ An auto-fishing tool for Minecraft Bedrock Edition on Windows. AutoMoyu monitors
 - **No manual setup**: no region selection or threshold tuning. Calibration runs automatically on first use (about 10 seconds) and is needed only once per window size.
 - Works in daylight, at night and in rain, and adapts to changing brightness during dusk and dawn.
 - High-latency servers: cast bounce-backs caused by server correction are distinguished from real reel-ins, preventing duplicate casts.
-- Yields control while the player uses the mouse or keyboard in game, and resumes 5 seconds after input stops.
-- Stops automatically and reports the reason when a cast fails, the rod cannot be recognised, or the game exits.
-- Statistics for daily catches and average time to bite.
+- Yields control while the player uses the mouse or keyboard in game, and resumes 5 seconds after input stops (adjustable).
+- **Auto stop**: end the session after a set duration, a number of catches, or at a set time.
+- Pauses when casts fail repeatedly or the rod cannot be recognised, ends the session when the game exits, and reports the reason.
+- Statistics for daily catches, time to bite and every session, with CSV export.
 - System tray, in-game overlay and configurable hotkeys (F6 to start/pause and F7 to toggle the overlay by default).
 - Automatic updates; Simplified Chinese and English interface.
 
 ## Requirements
 
 - Windows 10 version 2004 or later, 64-bit
-- Minecraft Bedrock Edition (Microsoft Store or Xbox app)
+- Minecraft Bedrock Edition (Microsoft Store or Xbox app); Java Edition is not supported
 - The game must run in **windowed or borderless** mode; exclusive fullscreen cannot be captured
 
 ## Installation
 
-Download `AutoMoyu_<version>_x64-setup.exe` from [Releases](https://github.com/fineyh/AutoMoyu/releases) and run it. AutoMoyu installs for the current user and does not require administrator rights. If WebView2 is not present, the installer downloads it automatically (it is included with Windows 11).
+Download `AutoMoyu_<version>_x64-setup.exe` from [Releases](https://github.com/fineyh/AutoMoyu/releases/latest) and run it. AutoMoyu installs for the current user and does not require administrator rights. If WebView2 is not present, the installer downloads it automatically (it is included with Windows 11).
 
 The installer is not yet code-signed, so Windows SmartScreen may block it. Click **More info**, then **Run anyway**.
 
-AutoMoyu checks for updates automatically. No notice is shown while fishing; once fishing stops, an update notice appears on the Home screen.
+AutoMoyu checks for updates automatically. No notice is shown while fishing; once fishing stops, an update notice appears on the Home screen. The changes in each version are listed under Settings → Updates → Release notes.
 
 ## Usage
 
 1. Start the game and hold a fishing rod. In Fish farm mode, stand at the farm's fishing position. In Open water mode, aim the crosshair at the water.
 2. On first launch, choose a fishing mode; calibration then opens. Switch to the game and press **F6**. AutoMoyu casts twice on its own; do not move the mouse until calibration completes.
 3. Press **F6** to start fishing and press it again to pause. **F7** shows or hides the in-game overlay.
+4. To end after a set time or number of catches, use **Auto stop** on the Home screen.
 
 The game window must stay in the foreground while AutoMoyu is running. Switching to another window pauses fishing, and switching back resumes it. Press **F6** during an automatic pause to stay paused. If the window size changes, you will be prompted to recalibrate.
 
@@ -60,6 +62,10 @@ Recommended settings for reliable detection:
 **Minecraft isn't found**
 
 Make sure the game is in windowed or borderless mode. If it is still not detected, select it manually under Settings → Advanced → Game window.
+
+**"Calibration failed"**
+
+Keep the game in the foreground and do not move the mouse or the character during calibration. Check that you are holding a fishing rod with the line reeled in and the crosshair on water, then press F6 to try again.
 
 **"Cast failed"**
 
@@ -91,7 +97,7 @@ Export a diagnostics package under Settings → Advanced, then [open an issue](h
 - **Bite detection** (Open water mode): audio is captured from the Minecraft process only, using WASAPI process loopback. A bite splash appears as a sustained burst of broadband noise; AutoMoyu evaluates its loudness and duration, so the brief sounds of an approaching fish are not mistaken for a bite. Tonal sounds such as cat meows are also excluded.
 - **Input simulation**: right-clicks are simulated through Windows `SendInput`, and by default only while the game is the foreground window.
 
-All processing takes place locally. The only network access is the update check.
+All processing takes place locally. The only network access is checking for and downloading updates.
 
 ## Contributing
 

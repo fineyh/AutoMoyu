@@ -1,6 +1,6 @@
 # AutoMoyu
 
-[![Release](https://img.shields.io/github/v/release/fineyh/AutoMoyu?include_prereleases&label=release)](https://github.com/fineyh/AutoMoyu/releases)
+[![Release](https://img.shields.io/github/v/release/fineyh/AutoMoyu?label=release)](https://github.com/fineyh/AutoMoyu/releases/latest)
 [![CI](https://github.com/fineyh/AutoMoyu/actions/workflows/ci.yml/badge.svg)](https://github.com/fineyh/AutoMoyu/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
@@ -21,31 +21,33 @@
 - **无需手动配置**：不需要框选区域或调整参数。首次使用时自动校准（约 10 秒），同一窗口尺寸只需校准一次。
 - 适用于白天、夜晚及雨天，并在昼夜过渡时随画面亮度自动调整。
 - 支持高延迟服务器：可区分服务器回弹造成的抛竿回跳与真实收竿，避免重复抛竿。
-- 检测到玩家在游戏内操作鼠标或键盘时自动让出控制，停止操作 5 秒后恢复钓鱼。
-- 抛竿失败、无法识别鱼竿或游戏退出时自动停止，并提示具体原因。
-- 统计每日钓获数量及平均上钩时间。
+- 检测到玩家在游戏内操作鼠标或键盘时自动让出控制，停止操作 5 秒后恢复钓鱼（时间可调整）。
+- **自动停止**：可设定钓鱼时长、钓获条数或停止时刻，到达后自动结束。
+- 连续抛竿失败或无法识别鱼竿时自动暂停，游戏退出时自动结束，并提示具体原因。
+- 统计每日钓获数量、上钩用时及每场钓鱼记录，可导出 CSV。
 - 系统托盘、游戏内浮层及自定义热键（默认 F6 开始/暂停，F7 显示/隐藏浮层）。
 - 自动更新；支持简体中文与英文界面。
 
 ## 系统要求
 
 - Windows 10 2004 或更高版本（64 位）
-- Minecraft 基岩版（Microsoft Store 或 Xbox App 版本均可）
+- Minecraft 基岩版（Microsoft Store 或 Xbox App 版本均可），不支持 Java 版
 - 游戏需设为**窗口化或无边框**模式，独占全屏模式下无法捕获画面
 
 ## 安装
 
-从 [Releases](https://github.com/fineyh/AutoMoyu/releases) 下载 `AutoMoyu_<版本>_x64-setup.exe` 并运行。程序安装在当前用户目录下，无需管理员权限。如系统未安装 WebView2，安装程序会自动下载（Windows 11 已内置）。
+从 [Releases](https://github.com/fineyh/AutoMoyu/releases/latest) 下载 `AutoMoyu_<版本>_x64-setup.exe` 并运行。程序安装在当前用户目录下，无需管理员权限。如系统未安装 WebView2，安装程序会自动下载（Windows 11 已内置）。
 
 安装包目前未进行代码签名，Windows SmartScreen 可能会拦截，点击「更多信息」→「仍要运行」即可。
 
-AutoMoyu 会自动检查更新。钓鱼过程中不会弹出提示，停止后在首页显示更新通知。
+AutoMoyu 会自动检查更新。钓鱼过程中不会弹出提示，停止后在首页显示更新通知。各版本的更新内容可在 设置 → 更新 → 更新日志 中查看。
 
 ## 使用方法
 
 1. 启动游戏并手持鱼竿。钓鱼机模式下站在钓鱼机的指定位置；野钓模式下将准星对准水面。
 2. 首次启动 AutoMoyu 时先选择钓鱼模式，然后进入校准流程。切换到游戏后按 **F6**，程序会自动抛竿两次，校准期间请勿移动鼠标。
 3. 校准完成后按 **F6** 开始钓鱼，再次按下暂停。按 **F7** 显示或隐藏游戏内浮层。
+4. 如需定时或定量结束，可在首页的「自动停止」中设置。
 
 运行期间游戏窗口需保持在前台。切换到其他窗口时自动暂停，切回后自动恢复；自动暂停期间按 **F6** 可保持暂停。窗口尺寸发生变化时会提示重新校准。
 
@@ -60,6 +62,10 @@ AutoMoyu 会自动检查更新。钓鱼过程中不会弹出提示，停止后�
 **提示「未找到 Minecraft」**
 
 请确认游戏处于窗口化或无边框模式。如仍无法识别，可在 设置 → 高级 → 游戏窗口 中手动选择。
+
+**提示「校准失败」**
+
+校准期间请保持游戏在前台，且不要移动鼠标或角色。请确认手持鱼竿、鱼线已收回、准星对准水面，然后按 F6 重试。
 
 **提示「抛竿失败」**
 
@@ -91,7 +97,7 @@ AutoMoyu 仅向游戏窗口发送鼠标右键点击，不读写游戏内存、�
 - **咬钩检测**（野钓模式）：通过 WASAPI 进程环回仅采集 Minecraft 进程的音频。咬钩时的水花声表现为一段持续的宽频噪声，程序根据其响度与持续时间进行判断，鱼靠近时产生的短促声响不会被误判；猫叫等有音调的声音也会被排除。
 - **模拟点击**：通过 Windows `SendInput` 模拟鼠标右键，默认仅在游戏处于前台时点击。
 
-所有处理均在本地完成，除检查更新外不进行任何网络访问。
+所有处理均在本地完成，除检查和下载更新外不进行任何网络访问。
 
 ## 参与开发
 
