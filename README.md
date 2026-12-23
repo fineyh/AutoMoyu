@@ -31,7 +31,7 @@
 ## 系统要求
 
 - Windows 10 2004 或更高版本（64 位）
-- Minecraft 基岩版（Microsoft Store 或 Xbox App 版本均可），不支持 Java 版
+- Minecraft 基岩版（Microsoft Store 或 Xbox App 版本均可），暂未适配 Java 版
 - 游戏需设为**窗口化或无边框**模式，独占全屏模式下无法捕获画面
 
 ## 安装

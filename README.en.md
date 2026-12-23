@@ -31,7 +31,7 @@ An auto-fishing tool for Minecraft Bedrock Edition on Windows. AutoMoyu monitors
 ## Requirements
 
 - Windows 10 version 2004 or later, 64-bit
-- Minecraft Bedrock Edition (Microsoft Store or Xbox app); Java Edition is not supported
+- Minecraft Bedrock Edition (Microsoft Store or Xbox app); not yet adapted for Java Edition
 - The game must run in **windowed or borderless** mode; exclusive fullscreen cannot be captured
 
 ## Installation
