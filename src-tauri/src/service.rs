@@ -28,6 +28,7 @@ use crate::{notify, overlay, tray};
 const TICK: Duration = Duration::from_millis(66);
 const SCAN_EVERY: Duration = Duration::from_secs(2);
 const COUNTDOWN_MS: u64 = 3_000;
+const PREVIEW_EVERY: Duration = Duration::from_millis(700);
 
 pub enum Cmd {
     /// F6：含义随状态变化（校准准备中 → 开始校准；运行中 → 暂停/继续；空闲 → 开始）。
@@ -41,7 +42,8 @@ pub enum Cmd {
     CalCancel,
     CalReset,
     ToggleOverlay,
-    Settings(Box<Settings>),
+    /// 设置变了；最新值在 AppState 里，处理时再取，免得排队的旧快照盖掉新改动。
+    Settings,
     PickWindow(Option<WindowMatch>),
     FocusGame,
     Quit(Sender<()>),
@@ -104,8 +106,7 @@ pub struct CalRunView {
     pub frames_out: usize,
     pub error: Option<String>,
     pub result: Option<CalView>,
-    /// 候选区外包矩形在客户区里的比例坐标，预览图就是这块。
-    pub union_rel: Option<RelRect>,
+    /// 候选区在客户区里的比例坐标；预览图是整个客户区，可以直接叠上去。
     pub candidates: Vec<(Source, RelRect)>,
     pub preview: Option<String>,
 }
@@ -145,7 +146,8 @@ pub struct Status {
     pub calib: Option<CalRunView>,
     pub audio: Option<AudioSource>,
     pub signal: Option<SignalView>,
-    pub overlay_on: bool,
+    /// 没注册上的热键（被其他程序占用）。
+    pub hotkey_failed: Vec<String>,
     pub lang: crate::i18n::Lang,
     /// 系统开启了空间音效（Dolby Atmos 等）：游戏的咬钩声录不到，只能改录整机声音。
     pub spatial_sound: bool,
@@ -164,7 +166,7 @@ impl Status {
             calib: None,
             audio: None,
             signal: None,
-            overlay_on: true,
+            hotkey_failed: Vec::new(),
             lang: crate::i18n::current(),
             spatial_sound: false,
         }
@@ -224,7 +226,8 @@ struct AudioRig {
 
 struct Session {
     id: i64,
-    _awake: KeepAwake,
+    /// 只在真的需要时持有，见 `wants_awake`。
+    awake: Option<KeepAwake>,
     audio: Option<AudioRig>,
     model: RodModel,
     cal: Stored,
@@ -299,12 +302,13 @@ struct Svc {
     t0: Instant,
     tracker: Tracker,
     cap: ScreenCapture,
+    /// 预览截整个窗口，尺寸和识别用的不同：各用一个，免得来回重建位图。
+    preview_cap: ScreenCapture,
     engine: Engine,
     session: Option<Session>,
     cal: Option<CalRun>,
     calibration: Option<Stored>,
     closed: bool,
-    overlay_on: bool,
     signal: Option<SignalView>,
     last_emit: Instant,
     dirty: bool,
@@ -324,12 +328,12 @@ impl Svc {
             t0: Instant::now(),
             tracker: Tracker::default(),
             cap: ScreenCapture::new(),
+            preview_cap: ScreenCapture::new(),
             engine,
             session: None,
             cal: None,
             calibration: None,
             closed: false,
-            overlay_on: true,
             signal: None,
             last_emit: Instant::now(),
             dirty: true,
@@ -410,12 +414,14 @@ impl Svc {
                 let _ = calib_store::clear();
                 self.calibration = None;
             }
-            Cmd::ToggleOverlay => self.overlay_on = !self.overlay_on,
-            Cmd::Settings(s) => {
+            Cmd::ToggleOverlay => self.patch_settings(|s| s.ui.overlay = !s.ui.overlay),
+            Cmd::Settings => {
+                let s = self.app.state::<crate::AppState>().settings.lock().unwrap().clone();
+                let stop_changed = s.auto_stop != self.settings.auto_stop;
                 let mode_changed = s.mode != self.settings.mode;
                 let takeover_changed =
                     s.advanced.takeover != self.settings.advanced.takeover || s.hotkeys != self.settings.hotkeys;
-                self.settings = *s;
+                self.settings = s;
                 if takeover_changed {
                     if let Some(sess) = self.session.as_mut() {
                         sess.activity = None; // 先卸旧钩子（静态状态只能有一份）
@@ -426,8 +432,14 @@ impl Svc {
                     let out = self.engine.stop(now, StopReason::User);
                     self.handle(out);
                 }
-                if !self.engine.is_running() {
-                    self.engine.set_config(self.settings.engine_config(now));
+                // 钓鱼途中也马上生效；"到某个时刻"只在改了停止条件时重算，否则过了点会被推到明天
+                let mut cfg = self.settings.engine_config(now);
+                if self.engine.is_running() && !stop_changed {
+                    cfg.auto_stop = self.engine.config().auto_stop;
+                }
+                self.engine.set_config(cfg);
+                if let Some(a) = self.session.as_mut().and_then(|s| s.audio.as_mut()) {
+                    a.det.set_sensitivity(self.settings.advanced.bite_sensitivity);
                 }
             }
             Cmd::PickWindow(m) => {
@@ -437,6 +449,19 @@ impl Svc {
             Cmd::FocusGame => self.focus_game(),
             Cmd::Quit(_) => unreachable!(),
         }
+    }
+
+    /// 服务线程自己要改设置：在 AppState 的"真身"上改、保存、通知界面。
+    fn patch_settings(&mut self, f: impl FnOnce(&mut Settings)) {
+        let state = self.app.state::<crate::AppState>();
+        let new = {
+            let mut cur = state.settings.lock().unwrap();
+            f(&mut cur);
+            let _ = cur.save();
+            cur.clone()
+        };
+        let _ = self.app.emit("settings-changed", &new);
+        self.settings = new;
     }
 
     /// 空闲 → 开始；运行中 → 暂停/继续。从界面上点的"开始/继续"先切到游戏，
@@ -488,7 +513,7 @@ impl Svc {
 
     fn start(&mut self, now: u64) {
         let Some(w) = self.tracker.win.clone() else {
-            let _ = self.app.emit("toast", t("找不到 Minecraft：请先打开游戏（窗口化或无边框）", "Minecraft not found: open the game first (windowed or borderless)"));
+            let _ = self.app.emit("toast", t("未找到 Minecraft：请先启动游戏，并设为窗口化或无边框模式", "Minecraft not found: open the game first (windowed or borderless)"));
             return;
         };
         let Some(cal) = self.calibration.clone().filter(|c| c.result.client_w == w.w && c.result.client_h == w.h)
@@ -517,7 +542,7 @@ impl Svc {
                 }
                 Err(e) => {
                     tracing::warn!("声音采集失败：{e}");
-                    let _ = self.app.emit("toast", t("录不到游戏声音：本次只靠最长等待收竿", "Can't capture game audio: this session will only reel in after the max wait"));
+                    let _ = self.app.emit("toast", t("无法采集游戏声音：本次仅在等待超时后收竿", "Can't capture game audio: this session will only reel in after the max wait"));
                     None
                 }
             }
@@ -527,7 +552,7 @@ impl Svc {
         tracing::info!("开始钓鱼：模式 {mode:?}，识别框 {:?}", cal.result.roi_px());
         self.session = Some(Session {
             id,
-            _awake: KeepAwake::new(),
+            awake: Some(KeepAwake::new()),
             audio,
             model: cal.result.model.clone(),
             cal,
@@ -618,7 +643,11 @@ impl Svc {
         let user_active = self.poll_takeover();
         let out = self.engine.tick(Observation { now_ms: now, window: obs_window, rod, bite, user_active });
         self.handle(out);
+        let awake = wants_awake(self.engine.pause_reason());
         if let Some(s) = self.session.as_mut() {
+            if awake != s.awake.is_some() {
+                s.awake = awake.then(KeepAwake::new);
+            }
             if s.last_save.elapsed() > Duration::from_secs(10) {
                 s.last_save = Instant::now();
                 let _ = self.stats.lock().unwrap().progress(s.id, self.engine.catches(), self.engine.active_ms());
@@ -769,6 +798,13 @@ impl Svc {
         }
     }
 
+    /// 给人看的预览：整个游戏窗口，比例和玩家看到的一致。识别只用 `union_grid` 那一块。
+    fn preview_grid(&mut self) -> Option<Grid> {
+        let w = self.tracker.win.as_ref()?;
+        let img = self.preview_cap.grab(w.x, w.y, w.w, w.h).ok()?;
+        Some(img.to_grid(moyu_core::image::analysis_scale(w.w) as usize))
+    }
+
     fn union_grid(&mut self, geom: &Geometry) -> Option<Grid> {
         let w = self.tracker.win.as_ref()?;
         let (ux, uy, uw, uh) = geom.union.to_px(geom.k);
@@ -780,15 +816,11 @@ impl Svc {
         let fg = self.tracker.win.as_ref().is_some_and(|w| !w.minimized && window::is_foreground(w.hwnd));
         let size = self.tracker.win.as_ref().map(|w| (w.w, w.h));
         let Some(mut run) = self.cal.take() else { return };
-        let mut frame_for_preview = None;
+        let mut want_preview = false;
         let mut analyze = false;
         match &mut run.step {
             CalStep::Prepare | CalStep::Done(_) | CalStep::Failed(_) => {
-                if let (true, Some((w, h))) = (fg, size) {
-                    if run.last_preview.is_none_or(|t| t.elapsed() > Duration::from_millis(700)) {
-                        frame_for_preview = self.union_grid(&Geometry::new(w, h));
-                    }
-                }
+                want_preview = fg;
             }
             CalStep::Countdown { until } => {
                 if now >= *until {
@@ -797,7 +829,7 @@ impl Svc {
                             tracing::info!("开始校准：{w}x{h}");
                             CalStep::Sampling(Box::new(Calibrator::new(w, h)))
                         }
-                        (_, None) => CalStep::Failed(t("找不到 Minecraft", "Minecraft not found").into()),
+                        (_, None) => CalStep::Failed(t("未找到 Minecraft", "Minecraft not found").into()),
                         (_, Some(_)) => {
                             tracing::info!("倒计时结束时游戏不在前台或窗口太小，校准取消");
                             let key = &self.settings.hotkeys.toggle;
@@ -812,16 +844,13 @@ impl Svc {
             }
             CalStep::Sampling(c) => {
                 if !fg || size != Some((c.geom.client_w, c.geom.client_h)) {
-                    run.step = CalStep::Failed(t("校准时切出了游戏或改了窗口大小，已中止", "Calibration stopped: the game lost focus or the window was resized").into());
+                    run.step = CalStep::Failed(t("校准期间切换了窗口或改变了窗口尺寸，已中止", "Calibration stopped: the game lost focus or the window was resized").into());
                 } else {
                     let geom = c.geom.clone();
                     let frame = self.union_grid(&geom);
                     if let Some(f) = &frame {
                         if c.progress().sampling == Some(RodState::In) {
                             run.last_in_frame = Some(f.clone());
-                        }
-                        if run.last_preview.is_none_or(|t| t.elapsed() > Duration::from_millis(500)) {
-                            frame_for_preview = Some(f.clone());
                         }
                     }
                     let outs = c.tick(now, frame);
@@ -834,6 +863,7 @@ impl Svc {
                         }
                     }
                     analyze = c.is_done();
+                    want_preview = !analyze;
                 }
             }
         }
@@ -858,13 +888,7 @@ impl Svc {
                         }
                         self.calibration = Some(stored);
                         if !self.settings.onboarded {
-                            self.settings.onboarded = true;
-                            // 设置的"真身"在 AppState 里（命令也会改它），从那里改再保存
-                            let state = self.app.state::<crate::AppState>();
-                            let mut cur = state.settings.lock().unwrap();
-                            cur.onboarded = true;
-                            let _ = cur.save();
-                            let _ = self.app.emit("settings-changed", &*cur);
+                            self.patch_settings(|s| s.onboarded = true);
                         }
                         CalStep::Done(view)
                     }
@@ -876,8 +900,10 @@ impl Svc {
                 }
             };
         }
-        if let Some(f) = frame_for_preview {
-            run.preview = calib_store::data_url(&f);
+        if want_preview && run.last_preview.is_none_or(|t| t.elapsed() > PREVIEW_EVERY) {
+            if let Some(f) = self.preview_grid() {
+                run.preview = calib_store::data_url(&f);
+            }
             run.last_preview = Some(Instant::now());
         }
         self.cal = Some(run);
@@ -889,7 +915,7 @@ impl Svc {
         // 校准的每一步都显示：人在游戏里看不到主窗口，准备 / 成功 / 失败都得在这里说
         let active = self.engine.is_running() || self.cal.is_some();
         let target = self.tracker.win.as_ref().filter(|w| !w.minimized && window::is_foreground(w.hwnd));
-        let show = self.settings.ui.overlay && self.overlay_on && active && target.is_some();
+        let show = self.settings.ui.overlay && active && target.is_some();
         let debug = self.settings.advanced.debug_overlay;
         overlay::sync(&self.app, show.then(|| target.unwrap()), debug);
     }
@@ -923,7 +949,6 @@ impl Svc {
                 frames_out: c.progress.frames_out,
                 error,
                 result,
-                union_rel: geom.as_ref().map(|g| RelRect::from_cells(g.union, g.grid_w, g.grid_h)),
                 candidates: geom
                     .as_ref()
                     .map(|g| g.candidates.iter().map(|(s, r)| (*s, RelRect::from_cells(*r, g.grid_w, g.grid_h))).collect())
@@ -958,7 +983,7 @@ impl Svc {
             calib,
             audio: self.session.as_ref().and_then(|s| s.audio.as_ref().map(|a| a._cap.source)),
             signal: self.signal.clone(),
-            overlay_on: self.overlay_on,
+            hotkey_failed: crate::hotkeys::failed(),
             lang: crate::i18n::current(),
             spatial_sound: self.spatial.load(Ordering::Relaxed),
         }
@@ -1004,7 +1029,7 @@ fn cmd_name(c: &Cmd) -> &'static str {
         Cmd::CalCancel => "calCancel",
         Cmd::CalReset => "calReset",
         Cmd::ToggleOverlay => "toggleOverlay",
-        Cmd::Settings(_) => "settings",
+        Cmd::Settings => "settings",
         Cmd::PickWindow(_) => "pickWindow",
         Cmd::FocusGame => "focusGame",
         Cmd::Quit(_) => "quit",
@@ -1024,6 +1049,12 @@ fn install_activity(s: &Settings) -> Option<ActivityMonitor> {
             None
         }
     }
+}
+
+/// 要等人来处理的暂停（手动暂停、切出游戏等）不再拦着电脑睡眠；
+/// 会自己恢复的短暂停（玩家在操作、一时认不出竿）继续保持唤醒。
+fn wants_awake(pause: Option<PauseReason>) -> bool {
+    matches!(pause, None | Some(PauseReason::UserActive | PauseReason::RodUnknown))
 }
 
 fn avg(v: &[u64]) -> Option<u64> {
@@ -1052,13 +1083,13 @@ fn watch_spatial_sound() -> Arc<AtomicBool> {
 
 fn cal_error_text(e: &CalError) -> &'static str {
     match e {
-        CalError::NotEnoughSamples => t("没采到足够的画面：请保持游戏在前台", "Not enough frames captured: keep the game in the foreground"),
+        CalError::NotEnoughSamples => t("采集的画面不足，请保持游戏在前台", "Not enough frames captured: keep the game in the foreground"),
         CalError::NoSignal => t(
-            "甩竿前后画面几乎没变化：手上可能不是鱼竿，或面前没有水",
+            "抛竿前后画面几乎没有变化，手持物品可能不是鱼竿，或前方没有水面",
             "Casting barely changed the picture: you may not be holding a fishing rod, or there's no water in front of you",
         ),
         CalError::Inconsistent => t(
-            "两轮试甩结果不一致：请别动鼠标，站在原地重试",
+            "两轮试抛结果不一致，请勿移动鼠标或角色，然后重试",
             "The two test casts didn't match: keep the mouse still, stay in place and try again",
         ),
     }

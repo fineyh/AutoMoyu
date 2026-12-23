@@ -8,7 +8,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::service::{Cmd, Status};
 use crate::settings::{Settings, WindowMatch};
-use crate::stats::StatsView;
+use crate::stats::{SessionRow, StatsView};
 use crate::{hotkeys, AppState};
 
 type R<T> = Result<T, String>;
@@ -40,17 +40,11 @@ pub fn set_settings(app: AppHandle, state: State<'_, AppState>, patch: Value) ->
         (old, new)
     };
     if old.hotkeys != new.hotkeys {
-        if let Err(e) = hotkeys::register(&app, &new.hotkeys) {
-            // 热键被占用：退回旧的
-            let _ = hotkeys::register(&app, &old.hotkeys);
+        if let Err(e) = hotkeys::change(&app, &old.hotkeys, &new.hotkeys) {
             let mut cur = state.settings.lock().unwrap();
             cur.hotkeys = old.hotkeys.clone();
             let _ = cur.save();
-            return Err(if crate::i18n::is_en() {
-                format!("Couldn't register the hotkey (another app may be using it): {e}")
-            } else {
-                format!("热键注册失败（可能被其他程序占用）：{e}")
-            });
+            return Err(e);
         }
     }
     if old.ui.language != new.ui.language {
@@ -62,9 +56,20 @@ pub fn set_settings(app: AppHandle, state: State<'_, AppState>, patch: Value) ->
             let _ = w.set_always_on_top(new.ui.always_on_top);
         }
     }
-    svc(&state, Cmd::Settings(Box::new(new.clone())));
+    svc(&state, Cmd::Settings);
     let _ = app.emit("settings-changed", &new);
     Ok(new)
+}
+
+/// 录制热键期间停用全局热键；录完（或取消）按当前设置重新注册。
+#[tauri::command]
+pub fn hotkeys_suspend(app: AppHandle, state: State<'_, AppState>, on: bool) {
+    if on {
+        hotkeys::suspend(&app);
+    } else {
+        let keys = state.settings.lock().unwrap().hotkeys.clone();
+        hotkeys::register(&app, &keys);
+    }
 }
 
 #[tauri::command]
@@ -138,6 +143,11 @@ pub fn pick_window(app: AppHandle, state: State<'_, AppState>, pick: Option<Wind
 #[tauri::command]
 pub fn get_stats(state: State<'_, AppState>, days: Option<u32>) -> R<StatsView> {
     state.stats.lock().unwrap().view(days.unwrap_or(7)).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn get_sessions(state: State<'_, AppState>, limit: u32) -> R<Vec<SessionRow>> {
+    state.stats.lock().unwrap().recent(limit).map_err(|e| e.to_string())
 }
 
 #[tauri::command]

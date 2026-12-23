@@ -4,6 +4,7 @@ import { create } from "zustand";
 
 import { api, on } from "./api";
 import { getLang, setLang } from "./i18n";
+import { addIssue, isIssue } from "./text";
 import type { DeepPartial, FeedItem, Lang, Settings, Status, UpdateInfo } from "./types";
 
 export type Tab = "home" | "stats" | "settings";
@@ -21,9 +22,13 @@ interface Store {
   lang: Lang;
   settings: Settings | null;
   feed: FeedItem[];
+  /** 本次钓鱼出现过的异常，下次开始时清空。 */
+  issues: FeedItem[];
   tab: Tab;
   toast: { id: number; text: string } | null;
   update: UpdateState;
+  /** 点过「稍后」的版本：首页不再弹横幅，设置里仍可更新。 */
+  updateDismissed: string | null;
   /** 每钓到一条 +1，用来触发主视觉的 "+1" 动画。 */
   catchPulse: number;
   setTab: (t: Tab) => void;
@@ -37,9 +42,11 @@ export const useStore = create<Store>((set) => ({
   lang: getLang(),
   settings: null,
   feed: [],
+  issues: [],
   tab: "home",
   toast: null,
   update: { state: "none" },
+  updateDismissed: null,
   catchPulse: 0,
   setTab: (tab) => set({ tab }),
   showToast: (text) => set({ toast: { id: Date.now(), text } }),
@@ -75,6 +82,7 @@ export async function wireBackend() {
   await on<FeedItem>("engine-event", (item) => {
     set((st) => ({
       feed: [item, ...st.feed].slice(0, 40),
+      issues: item.event.kind === "started" ? [] : isIssue(item.event) ? addIssue(st.issues, item) : st.issues,
       catchPulse: item.event.kind === "catch" ? st.catchPulse + 1 : st.catchPulse,
     }));
   });

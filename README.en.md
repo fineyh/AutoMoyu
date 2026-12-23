@@ -61,11 +61,11 @@ Recommended settings for reliable detection:
 
 Make sure the game is in windowed or borderless mode. If it is still not detected, select it manually under Settings → Advanced → Game window.
 
-**"The cast didn't go out"**
+**"Cast failed"**
 
 This usually means the item in hand is not a fishing rod or there is no water in front of the player. Resolve the issue and press F6 to continue.
 
-**"Can't recognise the rod"**
+**"Rod not recognised"**
 
 This usually means the inventory or a menu is open. Close it and fishing resumes automatically. If it happens frequently, recalibrate under Settings → Fishing.
 
@@ -83,7 +83,7 @@ AutoMoyu only sends right-clicks to the game window. It does not read or write g
 
 **How do I report a problem?**
 
-Export a diagnostics package under Settings → Advanced, then [open an issue](https://github.com/fineyh/AutoMoyu/issues/new/choose) and attach the zip file. Opening an issue from Settings → About → Report a problem fills in the version and window information automatically.
+Export a diagnostics package under Settings → Advanced, then [open an issue](https://github.com/fineyh/AutoMoyu/issues/new/choose) and attach the zip file. Opening an issue from Settings → More → Report a problem fills in the version and window information automatically.
 
 ## How it works
 

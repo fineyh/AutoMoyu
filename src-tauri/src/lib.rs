@@ -87,9 +87,7 @@ pub fn run() {
             }
             let svc = service::spawn(handle.clone(), settings.clone(), stats.clone());
             let _ = app.state::<AppState>().service.set(svc);
-            if let Err(e) = hotkeys::register(&handle, &settings.hotkeys) {
-                tracing::warn!("热键注册失败：{e}");
-            }
+            hotkeys::register(&handle, &settings.hotkeys); // 被占用时界面据 Status.hotkey_failed 提示
             let _ = main.show();
             Ok(())
         })
@@ -98,8 +96,20 @@ pub fn run() {
                 return;
             }
             if let WindowEvent::CloseRequested { api, .. } = e {
-                let to_tray = w.state::<AppState>().settings.lock().unwrap().ui.close_to_tray;
+                let state = w.state::<AppState>();
+                let (to_tray, first) = {
+                    let mut s = state.settings.lock().unwrap();
+                    let first = s.ui.close_to_tray && !s.tray_hinted;
+                    if first {
+                        s.tray_hinted = true;
+                        let _ = s.save();
+                    }
+                    (s.ui.close_to_tray, first)
+                };
                 if to_tray {
+                    if first {
+                        notify::in_tray(w.app_handle());
+                    }
                     api.prevent_close();
                     let _ = w.hide();
                 } else {
@@ -112,6 +122,7 @@ pub fn run() {
             commands::get_settings,
             commands::set_settings,
             commands::hotkey,
+            commands::hotkeys_suspend,
             commands::start,
             commands::toggle_pause,
             commands::stop,
@@ -124,6 +135,7 @@ pub fn run() {
             commands::list_game_windows,
             commands::pick_window,
             commands::get_stats,
+            commands::get_sessions,
             commands::export_stats_csv,
             commands::export_diagnostics,
             commands::app_info,

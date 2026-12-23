@@ -58,24 +58,40 @@ export function App() {
     }
   }, [onboarded, hasCal]);
 
+  const nav = tabs();
+  // 左右方向键在标签间移动
+  const onNavKey = (e: React.KeyboardEvent) => {
+    const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    if (!d) return;
+    const next = nav[(nav.findIndex((x) => x.id === tab) + d + nav.length) % nav.length];
+    setTab(next.id);
+    document.getElementById(`tab-${next.id}`)?.focus();
+  };
+
   return (
     <div className="app">
       <TitleBar />
       {calib ? (
         <main className="body">
-          <Calibrate />
+          <div className="page">
+            <Calibrate />
+          </div>
         </main>
       ) : (
         <>
-          <nav className="tabs" role="tablist">
-            {tabs().map((x) => (
-              <button key={x.id} role="tab" aria-selected={tab === x.id} onClick={() => setTab(x.id)}>
+          <nav className="tabs" role="tablist" onKeyDown={onNavKey}>
+            {nav.map((x) => (
+              <button key={x.id} id={`tab-${x.id}`} role="tab" aria-selected={tab === x.id} tabIndex={tab === x.id ? 0 : -1} onClick={() => setTab(x.id)}>
                 {x.label}
               </button>
             ))}
           </nav>
-          <main className="body" role="tabpanel">
-            {tab === "home" && <Home />}
+          <main className="body" role="tabpanel" aria-labelledby={`tab-${tab}`} key={tab}>
+            {tab === "home" && (
+              <div className="page">
+                <Home />
+              </div>
+            )}
             {tab === "stats" && <Stats />}
             {tab === "settings" && <Settings />}
           </main>

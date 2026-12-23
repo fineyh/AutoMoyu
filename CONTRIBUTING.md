@@ -86,7 +86,7 @@ python tools/fakegame/e2e.py
 
 ## 发布（维护者）
 
-1. 把 `CHANGELOG.md` 的「未发布」改成新版本号和日期
+1. 把 `CHANGELOG.md` 的「未发布」改成新版本号和日期；发布正式版时，先把它各个测试版的内容汇总进来（软件内的更新日志不再列出已有正式版的测试版）
 2. 同步修改 `Cargo.toml`、`src-tauri/tauri.conf.json`、`app/package.json` 里的版本号
 3. 提交后打 tag 并推送：`git tag v1.2.3 && git push origin v1.2.3`
 

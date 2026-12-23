@@ -152,12 +152,7 @@ impl Stats {
             [],
             |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
         )?;
-        let today = Local::now().format("%Y-%m-%d").to_string();
-        let today_catches: i64 = self.db.query_row(
-            "SELECT COALESCE(SUM(catches),0) FROM sessions WHERE substr(started_at,1,10) = ?1",
-            [today],
-            |r| r.get(0),
-        )?;
+        let today_catches = self.days(1)?.iter().map(|d| d.catches).sum();
         let avg_bite_ms: Option<f64> = self
             .db
             .query_row(
@@ -170,22 +165,24 @@ impl Stats {
         Ok(Summary { catches, active_ms, sessions, since: since.map(|s| s[..10].to_string()), today_catches, avg_bite_ms })
     }
 
+    /// 最近 n 天（含今天）每天钓到几条，没钓的日子补 0。
+    /// 按每条鱼钓到的时刻归日：挂机跨过午夜时，后半夜的算第二天；没有逐条记录的旧场次按开始日期算。
     pub fn days(&self, n: u32) -> Result<Vec<Day>> {
-        let from = (Local::now() - chrono::Duration::days(n as i64 - 1)).format("%Y-%m-%d").to_string();
+        let today = Local::now().date_naive();
+        let dates: Vec<String> =
+            (0..n as i64).rev().map(|i| (today - chrono::Duration::days(i)).format("%Y-%m-%d").to_string()).collect();
+        let Some(from) = dates.first() else { return Ok(Vec::new()) };
         let mut q = self.db.prepare(
-            "SELECT substr(started_at,1,10) d, SUM(catches) FROM sessions WHERE d >= ?1 GROUP BY d ORDER BY d",
+            "SELECT d, SUM(n) FROM (
+               SELECT substr(at,1,10) d, 1 n FROM events WHERE kind = 'catch'
+               UNION ALL
+               SELECT substr(started_at,1,10) d, catches n FROM sessions s
+               WHERE catches > 0 AND NOT EXISTS (SELECT 1 FROM events e WHERE e.session_id = s.id AND e.kind = 'catch')
+             ) WHERE d >= ?1 GROUP BY d",
         )?;
-        let rows = q.query_map([from], |r| Ok(Day { date: r.get(0)?, catches: r.get(1)? }))?;
-        Ok(rows.collect::<rusqlite::Result<_>>()?)
-    }
-
-    /// 全部有记录的日子（导入旧数据后近 7 天可能是空的，界面退回显示这个）。
-    pub fn all_days(&self, limit: u32) -> Result<Vec<Day>> {
-        let mut q = self.db.prepare(
-            "SELECT * FROM (SELECT substr(started_at,1,10) d, SUM(catches) c FROM sessions GROUP BY d ORDER BY d DESC LIMIT ?1) ORDER BY d",
-        )?;
-        let rows = q.query_map([limit], |r| Ok(Day { date: r.get(0)?, catches: r.get(1)? }))?;
-        Ok(rows.collect::<rusqlite::Result<_>>()?)
+        let got: std::collections::HashMap<String, i64> =
+            q.query_map([from], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?;
+        Ok(dates.into_iter().map(|date| Day { catches: got.get(&date).copied().unwrap_or(0), date }).collect())
     }
 
     pub fn bite_buckets(&self) -> Result<Vec<Bucket>> {
@@ -231,11 +228,12 @@ impl Stats {
     }
 
     pub fn view(&self, days: u32) -> Result<StatsView> {
-        let mut d = self.days(days)?;
-        if d.iter().all(|x| x.catches == 0) {
-            d = self.all_days(days)?;
-        }
-        Ok(StatsView { summary: self.summary()?, days: d, bite_buckets: self.bite_buckets()?, recent: self.recent(50)? })
+        Ok(StatsView {
+            summary: self.summary()?,
+            days: self.days(days)?,
+            bite_buckets: self.bite_buckets()?,
+            recent: self.recent(5)?,
+        })
     }
 
     pub fn export_csv(&self, path: &Path) -> Result<usize> {
@@ -275,6 +273,24 @@ mod tests {
         let b = s.bite_buckets().unwrap();
         assert_eq!(b[1].count, 1);
         assert_eq!(b[2].count, 1);
-        assert_eq!(s.view(7).unwrap().days.len(), 1);
+        let days = s.view(7).unwrap().days;
+        assert_eq!(days.len(), 7, "没钓的日子也要占一格");
+        assert_eq!(days.iter().map(|d| d.catches).collect::<Vec<_>>(), [0, 0, 0, 0, 0, 0, 2]);
+    }
+
+    #[test]
+    fn catches_after_midnight_count_for_the_next_day() {
+        let s = Stats::memory().unwrap();
+        let day = |back: i64| (Local::now().date_naive() - chrono::Duration::days(back)).format("%Y-%m-%d").to_string();
+        let (y, t) = (day(1), day(0));
+        s.db.execute("INSERT INTO sessions(id, started_at, mode, catches) VALUES (1, ?1, 'full', 3)", [format!("{y}T23:50:00")]).unwrap();
+        for at in [format!("{y}T23:55:00"), format!("{t}T00:05:00"), format!("{t}T00:15:00")] {
+            s.db.execute("INSERT INTO events(session_id, at, kind, data) VALUES (1, ?1, 'catch', '{}')", [at]).unwrap();
+        }
+        // 没有逐条记录的旧场次：按开始日期
+        s.db.execute("INSERT INTO sessions(id, started_at, mode, catches) VALUES (2, ?1, 'full', 4)", [format!("{y}T10:00:00")]).unwrap();
+        let d = s.days(2).unwrap();
+        assert_eq!((d[0].catches, d[1].catches), (5, 2));
+        assert_eq!(s.summary().unwrap().today_catches, 2);
     }
 }

@@ -1,8 +1,9 @@
-// 浏览器预览用的假后端（pnpm web）。?mock=idle|running|paused|takeover|firstrun|prepare|failed|calib|done|nowin|update|spatial 切换场景，
-// &reason=<PauseReason> 指定 paused 的原因，&view=overlay 看浮层，&lang=en|zh 指定语言。
+// 浏览器预览用的假后端（pnpm web）。?mock=idle|running|paused|takeover|firstrun|prepare|failed|calib|done|nowin|update|spatial|hotkey|empty 切换场景，
+// &stop=catches|minutes|at 设自动停止，&reason=<PauseReason> 指定 paused 的原因，&view=overlay 看浮层，&version= 指定当前版本，&issues 模拟异常，&lang=en|zh 指定语言。
 // 只用于看界面，打包进 Tauri 后不会走到这里。
 
-import type { FeedItem, PauseReason, Settings, StatsView, Status } from "./types";
+import { sceneUrl } from "./scene";
+import type { FeedItem, PauseReason, SessionRow, Settings, StatsView, Status } from "./types";
 
 const params = new URLSearchParams(location.search);
 const scene = params.get("mock") ?? "running";
@@ -12,10 +13,10 @@ const emit = (e: string, p: unknown) => listeners.get(e)?.forEach((cb) => cb(p))
 
 const settings: Settings = {
   version: 1,
-  mode: scene === "spatial" ? "full" : "rodOnly",
+  mode: scene === "spatial" || params.get("mode") === "full" ? "full" : "rodOnly",
   biteSource: "audio",
   hotkeys: { toggle: "F6", overlay: "F7" },
-  autoStop: { kind: "none", value: 0 },
+  autoStop: ({ catches: { kind: "catches", value: 50 }, minutes: { kind: "minutes", value: 60 }, at: { kind: "at", value: 420 } } as const)[params.get("stop") ?? ""] ?? { kind: "none", value: 0 },
   ui: { theme: "system", language: lang === "en" || lang === "zh" ? lang : "auto", alwaysOnTop: false, closeToTray: true, overlay: true, catchSound: false },
   notify: { onStop: true, onError: true },
   update: { auto: true, channel: "beta", skipVersion: null },
@@ -24,9 +25,10 @@ const settings: Settings = {
   modeChosen: scene !== "firstrun",
 };
 
+// 区域数值取自一次真实校准
 const cal = {
   w: 1920, h: 1080, quality: "excellent" as const, ratio: 43.9, source: "hand" as const,
-  rel: { x: 0.7375, y: 0.6, w: 0.05, h: 0.089 }, accuracy: 1, createdAt: "2026-09-26T12:00:00+08:00",
+  rel: { x: 0.7589, y: 0.7661, w: 0.0112, h: 0.0169 }, accuracy: 1, createdAt: "2026-09-26T12:00:00+08:00",
 };
 
 let t = 0;
@@ -35,11 +37,11 @@ const status = (): Status => {
   const base: Status = {
     phase: "idle", pauseReason: null, lastStop: null, mode: settings.mode, session: null,
     window: { title: "Minecraft", process: "Minecraft.Windows.exe", w: 1920, h: 1080, foreground: true, pinned: false },
-    calibration: cal, calib: null, audio: null, signal: null, overlayOn: true, spatialSound: scene === "spatial",
+    calibration: cal, calib: null, audio: settings.mode === "full" ? "process" : null, signal: null, hotkeyFailed: scene === "hotkey" ? ["F6"] : [], spatialSound: scene === "spatial",
     lang: settings.ui.language !== "auto" ? settings.ui.language : navigator.language.toLowerCase().startsWith("zh") ? "zh" : "en",
   };
   if (scene === "nowin") return { ...base, window: null, calibration: null };
-  if (scene === "idle" || scene === "update" || scene === "spatial") return base;
+  if (scene === "idle" || scene === "update" || scene === "spatial" || scene === "hotkey" || scene === "empty") return base;
   if (scene === "firstrun" || scene === "prepare" || scene === "failed") {
     return {
       ...base,
@@ -49,11 +51,10 @@ const status = (): Status => {
         framesIn: 0, framesOut: 0,
         error: scene !== "failed" ? null : base.lang === "en"
           ? "Casting barely changed the picture: you may not be holding a fishing rod, or there's no water in front of you"
-          : "甩竿前后画面几乎没变化：手上可能不是鱼竿，或面前没有水",
+          : "抛竿前后画面几乎没有变化，手持物品可能不是鱼竿，或前方没有水面",
         result: null,
-        unionRel: { x: 0.3, y: 0.45, w: 0.7, h: 0.55 },
-        candidates: [["hand", { x: 0.5, y: 0.45, w: 0.5, h: 0.55 }], ["hotbar", { x: 0.3, y: 0.85, w: 0.4, h: 0.15 }]],
-        preview: null,
+        candidates: [["hand", { x: 0.5, y: 0.4508, w: 0.5, h: 0.5492 }], ["hotbar", { x: 0.3013, y: 0.8508, w: 0.3987, h: 0.1492 }]],
+        preview: scene === "failed" ? sceneUrl : null,
       },
     };
   }
@@ -63,9 +64,8 @@ const status = (): Status => {
       calib: {
         step: scene === "done" ? "done" : "sampling", countdown: null, progress: 0.62, round: 2, sampling: "out",
         framesIn: 20, framesOut: 17, error: null, result: scene === "done" ? cal : null,
-        unionRel: { x: 0.3, y: 0.45, w: 0.7, h: 0.55 },
-        candidates: [["hand", { x: 0.5, y: 0.45, w: 0.5, h: 0.55 }], ["hotbar", { x: 0.3, y: 0.85, w: 0.4, h: 0.15 }]],
-        preview: null,
+        candidates: [["hand", { x: 0.5, y: 0.4508, w: 0.5, h: 0.5492 }], ["hotbar", { x: 0.3013, y: 0.8508, w: 0.3987, h: 0.1492 }]],
+        preview: sceneUrl,
       },
     };
   }
@@ -96,22 +96,46 @@ setInterval(() => {
   emit("status", status());
 }, 66);
 
-const stats: StatsView = {
-  summary: { catches: 305, activeMs: 4_373_820, sessions: 108, since: "2026-07-08", todayCatches: 23, avgBiteMs: 8100 },
-  days: [
-    { date: "2026-07-08", catches: 85 }, { date: "2026-07-09", catches: 141 }, { date: "2026-07-10", catches: 33 },
-    { date: "2026-07-11", catches: 12 }, { date: "2026-07-12", catches: 34 },
-  ],
-  biteBuckets: [
-    { label: "<5", count: 18 }, { label: "5–10", count: 61 }, { label: "10–15", count: 29 },
-    { label: "15–20", count: 9 }, { label: "20–30", count: 4 }, { label: "30+", count: 1 },
-  ],
-  recent: [
-    { id: 3, startedAt: "2026-07-12T20:37:00+08:00", activeMs: 242_000, catches: 34, mode: "rodOnly", source: "legacy", stopReason: "user" },
-    { id: 2, startedAt: "2026-07-11T04:23:00+08:00", activeMs: 152_000, catches: 11, mode: "rodOnly", source: "legacy", stopReason: "user" },
-    { id: 1, startedAt: "2026-07-10T05:24:00+08:00", activeMs: 57_000, catches: 5, mode: "full", source: "legacy", stopReason: "user" },
-  ],
-};
+function makeSessions(limit: number): SessionRow[] {
+  const rows: SessionRow[] = [];
+  for (let i = 0; i < Math.min(limit, 36); i++) {
+    const d = new Date();
+    d.setDate(d.getDate() - Math.floor(i * 1.6));
+    d.setHours(23 - ((i * 7) % 15), (i * 23) % 60, 0, 0);
+    const catches = (i * 37 + 23) % 143;
+    rows.push({ id: 36 - i, startedAt: d.toISOString(), activeMs: catches * 31_000 + 12_000, catches, mode: i % 3 ? "rodOnly" : "full", source: i > 33 ? "legacy" : "app", stopReason: "user" });
+  }
+  return rows;
+}
+
+function makeStats(n: number): StatsView {
+  if (scene === "empty") {
+    return { summary: { catches: 0, activeMs: 0, sessions: 0, since: null, todayCatches: 0, avgBiteMs: null }, days: [], biteBuckets: [], recent: [] };
+  }
+  const day = (back: number, h = 0, m = 0) => {
+    const d = new Date();
+    d.setDate(d.getDate() - back);
+    d.setHours(h, m, 0, 0);
+    return d;
+  };
+  const daily = [23, 64, 0, 141, 85, 33, 12, 0, 0, 52, 97, 118, 40, 0, 61, 75, 20, 0, 0, 88, 132, 45, 30, 0, 72, 66, 0, 18, 95, 57];
+  const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  return {
+    summary: { catches: 1424, activeMs: 14_373_820, sessions: 36, since: ymd(day(29)), todayCatches: 23, avgBiteMs: 8100 },
+    days: Array.from({ length: n }, (_, i) => ({ date: ymd(day(n - 1 - i)), catches: daily[n - 1 - i] })),
+    biteBuckets: [
+      { label: "<5", count: 218 }, { label: "5–10", count: 661 }, { label: "10–15", count: 329 },
+      { label: "15–20", count: 129 }, { label: "20–30", count: 64 }, { label: "30+", count: 23 },
+    ],
+    recent: [
+      { id: 5, startedAt: day(0, 9, 12).toISOString(), activeMs: 242_000, catches: 23, mode: "full", source: "app", stopReason: "user" },
+      { id: 4, startedAt: day(1, 20, 37).toISOString(), activeMs: 642_000, catches: 64, mode: "rodOnly", source: "app", stopReason: "catches" },
+      { id: 3, startedAt: day(3, 23, 5).toISOString(), activeMs: 4_152_000, catches: 141, mode: "rodOnly", source: "app", stopReason: "duration" },
+      { id: 2, startedAt: day(4, 14, 23).toISOString(), activeMs: 12_000, catches: 0, mode: "full", source: "app", stopReason: "user" },
+      { id: 1, startedAt: day(5, 5, 24).toISOString(), activeMs: 257_000, catches: 33, mode: "full", source: "legacy", stopReason: "user" },
+    ],
+  };
+}
 
 export async function mockInvoke(cmd: string, args?: Record<string, unknown>): Promise<unknown> {
   switch (cmd) {
@@ -129,10 +153,11 @@ export async function mockInvoke(cmd: string, args?: Record<string, unknown>): P
       emit("status", status());
       return structuredClone(settings);
     }
-    case "get_stats": return stats;
+    case "get_stats": return makeStats((args?.days as number | undefined) ?? 7);
+    case "get_sessions": return makeSessions(args?.limit as number);
     case "list_game_windows":
       return [{ hwnd: 1, pid: 42, process: "Minecraft.Windows.exe", title: "Minecraft", w: 1920, h: 1080, minimized: false }];
-    case "app_info": return { version: "1.0.0-beta.1", dataDir: "C:\\Users\\me\\AppData\\Roaming\\AutoMoyu" };
+    case "app_info": return { version: params.get("version") ?? (scene === "update" ? "1.0.0-beta.1" : "1.0.0"), dataDir: "C:\\Users\\me\\AppData\\Roaming\\AutoMoyu" };
     case "update_check":
       return scene === "update"
         ? {
@@ -157,6 +182,13 @@ export function mockListen(event: string, cb: (p: unknown) => void) {
       { at: now - 11000, event: { kind: "cast" } },
       { at: now - 12000, event: { kind: "catch", biteWaitMs: 11200, total: 22 } },
     ].reverse().forEach((f) => setTimeout(() => cb(f), 10));
+    if (params.has("issues")) {
+      [
+        { at: now - 1_900_000, event: { kind: "paused", reason: "rodUnknown" } },
+        { at: now - 700_000, event: { kind: "castFailed", consecutive: 1 } },
+        { at: now - 695_000, event: { kind: "castFailed", consecutive: 2 } },
+      ].forEach((f) => setTimeout(() => cb(f), 5));
+    }
   }
   return () => listeners.get(event)!.delete(cb);
 }

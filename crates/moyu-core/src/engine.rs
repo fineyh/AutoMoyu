@@ -375,7 +375,14 @@ impl Engine {
         let now = obs.now_ms;
         self.account(now);
 
-        // 1. 窗口
+        // 1. 自动停止：放在最前面，切出游戏或暂停时到点也要结束
+        if obs.window != WindowObs::Closed {
+            if let Some(reason) = self.auto_stop_due(now) {
+                return self.stop(now, reason);
+            }
+        }
+
+        // 2. 窗口
         let blocking = match obs.window {
             WindowObs::Closed => return self.stop(now, StopReason::GameClosed),
             WindowObs::Missing => Some(PauseReason::WindowMissing),
@@ -398,15 +405,6 @@ impl Engine {
         if blocking.is_some() {
             self.emit_phase(&mut out);
             return out;
-        }
-
-        // 2. 自动停止
-        let a = self.cfg.auto_stop;
-        if a.max_active_ms.is_some_and(|m| self.active_ms >= m) {
-            return self.stop(now, StopReason::Duration);
-        }
-        if a.deadline_ms.is_some_and(|d| now >= d) {
-            return self.stop(now, StopReason::Deadline);
         }
 
         // 3. 防抖：连续 N 帧一致才采信
@@ -445,6 +443,19 @@ impl Engine {
         }
         self.emit_phase(&mut out);
         out
+    }
+
+    fn auto_stop_due(&self, now: u64) -> Option<StopReason> {
+        let a = self.cfg.auto_stop;
+        if a.max_catches.is_some_and(|m| self.catches >= m) {
+            Some(StopReason::Catches)
+        } else if a.max_active_ms.is_some_and(|m| self.active_ms >= m) {
+            Some(StopReason::Duration)
+        } else if a.deadline_ms.is_some_and(|d| now >= d) {
+            Some(StopReason::Deadline)
+        } else {
+            None
+        }
     }
 
     fn transition(&mut self, new: RodState, now: u64, out: &mut Vec<Output>) {
@@ -843,6 +854,35 @@ mod tests {
         s.run(6_000);
         assert_eq!(s.e.pause_reason(), None);
         assert!(s.clicks > clicks);
+    }
+
+    #[test]
+    fn deadline_stops_even_when_paused_or_unfocused() {
+        let cfg = EngineConfig { auto_stop: AutoStop { deadline_ms: Some(5_000), ..Default::default() }, ..Default::default() };
+        let mut s = Sim::new(cfg.clone());
+        s.run(1_000);
+        s.window = WindowObs::NotForeground;
+        s.run(5_000);
+        assert!(s.events.iter().any(|e| matches!(e, Event::Stopped { reason: StopReason::Deadline, .. })));
+
+        let mut s = Sim::new(cfg);
+        s.run(1_000);
+        let o = s.e.toggle_pause(s.t);
+        s.absorb(o);
+        s.run(5_000);
+        assert!(!s.e.is_running());
+    }
+
+    #[test]
+    fn config_change_applies_mid_session() {
+        let mut s = Sim::new(EngineConfig::default());
+        s.run(20_000);
+        assert!(s.e.catches() >= 2);
+        let mut cfg = s.e.config().clone();
+        cfg.auto_stop.max_catches = Some(2);
+        s.e.set_config(cfg);
+        s.run(100);
+        assert!(s.events.iter().any(|e| matches!(e, Event::Stopped { reason: StopReason::Catches, .. })));
     }
 
     #[test]

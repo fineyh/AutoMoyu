@@ -188,6 +188,8 @@ pub struct Settings {
     pub onboarded: bool,
     /// 用户选过模式了（首次运行向导里必须先选，不能默默用默认值）。
     pub mode_chosen: bool,
+    /// 第一次关窗口收进托盘时提示过了。
+    pub tray_hinted: bool,
 }
 
 impl Default for Settings {
@@ -204,6 +206,7 @@ impl Default for Settings {
             advanced: Advanced::default(),
             onboarded: false,
             mode_chosen: false,
+            tray_hinted: false,
         }
     }
 }

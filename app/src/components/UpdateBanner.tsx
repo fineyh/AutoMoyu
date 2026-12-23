@@ -4,19 +4,20 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { ArrowDownCircle } from "lucide-react";
 
 import { api } from "../lib/api";
+import { pickLang } from "../lib/changelog";
 import { t } from "../lib/i18n";
 import { useStore } from "../lib/store";
 import { download } from "../lib/updater";
 
-/** 发布说明是 CHANGELOG 的一节：中文在前，"**English**" 之后是英文，"---" 之后是安装说明。只留当前语言的正文。 */
+/** 发布说明是 CHANGELOG 的一节，"---" 之后是安装说明。只留当前语言的正文。 */
 function pickNotes(notes: string): string {
   const [body] = notes.split(/^---\s*$/m);
-  const [zh, en] = body.split(/^\*\*English\*\*\s*$/m);
-  return t(zh, en ?? zh)
+  return pickLang(body)
     .split("\n")
     .filter((l) => !l.startsWith("#"))
     .join("\n")
     .replace(/\*\*/g, "")
+    .replace(/^- /gm, "• ")
     .trim();
 }
 
@@ -25,6 +26,7 @@ export function UpdateBanner() {
   const session = useStore((s) => s.status?.session);
   const patch = useStore((s) => s.patchSettings);
   const setUpdate = useStore((s) => s.setUpdate);
+  const dismissed = useStore((s) => s.updateDismissed);
   const notesRef = useRef<HTMLSpanElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [clipped, setClipped] = useState(false);
@@ -37,6 +39,7 @@ export function UpdateBanner() {
   if (session) return null;
   if (update.state !== "available" && update.state !== "ready" && update.state !== "downloading") return null;
   const { info } = update;
+  if (dismissed === info.version) return null;
   const skip = () => {
     void patch({ update: { skipVersion: info.version } });
     setUpdate({ state: "none" });
@@ -59,7 +62,6 @@ export function UpdateBanner() {
           {(clipped || expanded) && (
             <button
               className="link"
-              style={{ fontSize: 12, alignSelf: "flex-start", marginTop: 4 }}
               aria-expanded={expanded}
               onClick={() => setExpanded(!expanded)}
             >
@@ -74,10 +76,10 @@ export function UpdateBanner() {
         </div>
       )}
       <div className="acts">
-        <button className="link" style={{ marginRight: "auto", fontSize: 12 }} onClick={skip}>
+        <button className="link" onClick={skip}>
           {t("跳过此版本", "Skip this version")}
         </button>
-        <button className="ghost" onClick={() => setUpdate({ state: "none" })}>
+        <button className="ghost" onClick={() => useStore.setState({ updateDismissed: info.version })}>
           {t("稍后", "Later")}
         </button>
         {update.state === "available" && (

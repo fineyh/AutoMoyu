@@ -43,7 +43,6 @@ export interface CalRunView {
   framesOut: number;
   error: string | null;
   result: CalView | null;
-  unionRel: RelRect | null;
   candidates: [Source, RelRect][];
   preview: string | null;
 }
@@ -75,7 +74,8 @@ export interface Status {
   calib: CalRunView | null;
   audio: "process" | "system" | null;
   signal: SignalView | null;
-  overlayOn: boolean;
+  /** 没注册上的热键（被其他程序占用）。 */
+  hotkeyFailed: string[];
   lang: Lang;
   /** 系统开启了空间音效（Dolby Atmos 等），全自动只能改录整机声音。 */
   spatialSound: boolean;
@@ -150,15 +150,18 @@ export interface StatsView {
   };
   days: { date: string; catches: number }[];
   biteBuckets: { label: string; count: number }[];
-  recent: {
-    id: number;
-    startedAt: string;
-    activeMs: number;
-    catches: number;
-    mode: Mode;
-    source: "app" | "legacy";
-    stopReason: string | null;
-  }[];
+  /** 最近几场；更多用 api.sessions 取。 */
+  recent: SessionRow[];
+}
+
+export interface SessionRow {
+  id: number;
+  startedAt: string;
+  activeMs: number;
+  catches: number;
+  mode: Mode;
+  source: "app" | "legacy";
+  stopReason: string | null;
 }
 
 export interface UpdateInfo { version: string; current: string; notes: string | null; date: string | null }

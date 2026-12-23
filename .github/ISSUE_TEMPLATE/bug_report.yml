@@ -1,5 +1,5 @@
 name: 问题反馈 / Bug report
-description: 钓不上、认不出鱼竿、崩溃等问题 / Something isn't working
+description: 钓不上、无法识别鱼竿、崩溃等问题 / Something isn't working
 labels: [bug]
 body:
   - type: markdown

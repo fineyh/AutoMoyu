@@ -8,18 +8,38 @@
 **新增**
 
 - 首次使用时先选择钓鱼模式，再进入校准
+- 首页显示自动停止条件及剩余进度，可直接修改
+- 统计页可查看最近 30 天，无记录的日期留空
+- 统计页可按月查看全部场次，不再限于最近 20 场
+- 首页单独保留本次钓鱼出现的异常，可查看时间和原因
+- 可在设置中直接阅读更新日志，不再跳转至 GitHub
+- 热键被其他程序占用时给出提示
+- 可在设置中直接下载并安装更新
 - 游戏内浮层显示暂停原因、校准准备与校准结果，并提示下一步按键
+- 首次关闭窗口并最小化到托盘时发送通知
 
 **变更**
 
+- 重新设计界面：全新的首页场景、统一的列表与控件样式、更清晰的文字对比度
+- 校准预览显示整个游戏窗口，不再只显示右下部分；切回游戏前显示示意图
+- 不常用的设置移至「高级」页；重置校准前需要确认
 - 自动暂停期间（玩家操作、游戏不在前台等）按热键改为保持暂停，不再自动恢复；再按一次继续
 - 在主窗口或托盘中点击「开始」「继续」时自动切换到游戏
+- 钓鱼途中修改设置立即生效
+- 手动暂停或切出游戏后，不再阻止电脑进入睡眠
+- 统一界面与通知的用语，「甩竿」改称「抛竿」
 
 **修复**
 
 - 钓鱼途中重新校准时，引擎可能自动恢复并与校准同时点击
 - 钓鱼途中以相同窗口尺寸重新校准后，本次钓鱼仍使用旧的校准结果
+- 暂停或切出游戏时，按时刻自动停止不生效
+- 挂机跨过午夜时，后半夜钓到的鱼计入前一天
+- 更换热键时按下现有热键会直接开始钓鱼
+- 浮层在设置中关闭时，浮层热键无效
+- 数字输入框清空后被保存为最小值，或显示超出范围的数值
 - 修改热键后，部分提示、通知及托盘菜单仍显示 F6
+- 校准完成后，预览中的识别区域标记过小，难以辨认
 - 首页状态文字中的中文显示为宋体
 
 **English**
@@ -27,18 +47,38 @@
 **Added**
 
 - Choose a fishing mode before the first calibration
+- Home shows the auto-stop condition and progress, and lets you change it there
+- Stats can show the last 30 days, with gaps for days you didn't fish
+- Stats can list every session, grouped by month, instead of only the last 20
+- Home keeps the problems from the current session, with times and causes
+- Release notes can be read in Settings instead of opening GitHub
+- A notice when a hotkey is taken by another app
+- Download and install updates from Settings
 - The in-game overlay shows why fishing is paused, calibration readiness and results, and which key to press next
+- A notification the first time closing the window moves the app to the tray
 
 **Changed**
 
+- Redesigned interface: a new Home scene, consistent lists and controls, and clearer text contrast
+- The calibration preview shows the whole game window instead of its lower right part, with an example picture until you switch to the game
+- Less-used settings moved to an Advanced page; resetting calibration now asks first
 - Pressing the hotkey during an automatic pause (you are playing, the game is not in front, etc.) now keeps fishing paused; press it again to resume
 - Start and Resume in the main window or tray switch to the game automatically
+- Settings changed mid-session take effect right away
+- The computer can sleep again while you have paused or switched away from the game
+- Interface and notification wording is now consistent
 
 **Fixed**
 
 - Recalibrating mid-session could let the engine resume and click at the same time as the calibration
 - Recalibrating mid-session at the same window size kept using the old calibration for that session
+- Stopping at a set time didn't work while paused or away from the game
+- Fish caught after midnight counted toward the previous day
+- Pressing a current hotkey while choosing a new one started fishing
+- The overlay hotkey did nothing when the overlay was turned off in Settings
+- Clearing a number field saved the minimum, and out-of-range values could stay on screen
 - Some hints, notifications and the tray menu still showed F6 after the hotkey was changed
+- The detection area marker in the calibration preview was too small to see
 - Chinese text in the Home status area fell back to a serif font
 
 ## [1.0.0] - 2026-10-09
