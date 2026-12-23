@@ -4,7 +4,7 @@
 [![CI](https://github.com/fineyh/AutoMoyu/actions/workflows/ci.yml/badge.svg)](https://github.com/fineyh/AutoMoyu/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-中文 | [English](README.en.md)
+[主页](https://fineyh.github.io/AutoMoyu/) | 中文 | [English](README.en.md)
 
 适用于 Windows 版 Minecraft 基岩版的自动钓鱼工具。AutoMoyu 通过识别手持鱼竿的状态，在鱼竿收回后自动重新抛竿；在没有钓鱼机的情况下，也可以通过声音检测咬钩，实现全自动钓鱼。
 

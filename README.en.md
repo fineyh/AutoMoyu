@@ -4,7 +4,7 @@
 [![CI](https://github.com/fineyh/AutoMoyu/actions/workflows/ci.yml/badge.svg)](https://github.com/fineyh/AutoMoyu/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-[中文](README.md) | English
+[Homepage](https://fineyh.github.io/AutoMoyu/en/) | [中文](README.md) | English
 
 An auto-fishing tool for Minecraft Bedrock Edition on Windows. AutoMoyu monitors the state of the held fishing rod and recasts automatically once the rod has been reeled in. Without a fish farm, it can also detect bites by sound and fish fully automatically.
 
